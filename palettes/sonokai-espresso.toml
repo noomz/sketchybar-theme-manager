@@ -1,0 +1,67 @@
+# Sonokai Espresso — https://github.com/sainnhe/sonokai (autoload/sonokai.vim, style 'espresso',
+# commit b023c5280b16fe2366f5e779d8d2756b3e5ee9c3), MIT, (c) 2020 sainnhe
+# black #1f1e1c · bg_dim #242120 · bg0 #312c2b · bg1 #393230 · bg2 #413937
+# bg3 #49403c · bg4 #4e433f · fg #e4e3e1 · grey #90817b · grey_dim #6a5e59
+# red #f86882 · orange #f08d71 · yellow #f0c66f · green #a6cd77
+# blue #81d0c9 · purple #9fa0e1 · filled_red #fd6883 · filled_blue #85dad2
+#
+# stm black is Sonokai bg0 (the editor background), not Sonokai black (the
+# darkest shade). bg2 is Sonokai bg3: Sonokai bg1 and bg2 are too close to
+# tell apart on the bar.
+
+name = "Sonokai Espresso"
+slug = "sonokai-espresso"
+variant_label = "Sonokai Espresso"
+
+[colors]
+black = "0xff312c2b"
+white = "0xffe4e3e1"
+red = "0xfff86882"
+green = "0xffa6cd77"
+blue = "0xff81d0c9"
+yellow = "0xfff0c66f"
+orange = "0xfff08d71"
+magenta = "0xff9fa0e1"
+grey = "0xff90817b"
+bg1 = "0xff393230"
+bg2 = "0xff49403c"
+bar_bg = "0x00312c2b"
+bar_border = "0xff49403c"
+popup_bg = "0xc0393230"
+popup_border = "0xff6a5e59"
+
+# --- bash dialect: Catppuccin 26-colour naming ------------------------------
+# AwesomeAdil/dotfiles has no Sonokai palette, so stm maps these from the
+# sonokai.vim names. Sonokai has no pink, teal or lavender: pink, flamingo and
+# maroon use filled_red, teal uses blue, sky uses filled_blue, lavender uses
+# purple. A colors.sh naming its variables this way gets them swapped
+# automatically.
+# Not repeated here (the canonical key above already defines them): red yellow green blue
+rosewater = "0xfff08d71"
+flamingo = "0xfffd6883"
+pink = "0xfffd6883"
+mauve = "0xff9fa0e1"
+maroon = "0xfffd6883"
+peach = "0xfff08d71"
+teal = "0xff81d0c9"
+sky = "0xff85dad2"
+sapphire = "0xff81d0c9"
+lavender = "0xff9fa0e1"
+text = "0xffe4e3e1"
+subtext1 = "0xffe4e3e1"
+subtext0 = "0xff90817b"
+overlay2 = "0xff90817b"
+overlay1 = "0xff90817b"
+overlay0 = "0xff6a5e59"
+surface2 = "0xff4e433f"
+surface1 = "0xff49403c"
+surface0 = "0xff393230"
+base = "0xff312c2b"
+mantle = "0xff242120"
+crust = "0xff1f1e1c"
+
+# Semantic keys that carry a literal 0x value in colors.sh. Reference lines
+# such as 'export ITEM_BG_COLOR=$SURFACE0' are preserved untouched and need
+# no palette key.
+bar_color = "0xcc393230"
+bar_border_color = "0x00000000"
