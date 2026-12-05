@@ -1444,7 +1444,7 @@ rather than ignored, so a typo is an error instead of a silently missing colour.
 
 ## Themes
 
-Nine palettes ship with `stm`. Run `stm preview <theme>` to see them rendered
+Fifteen palettes ship with `stm`. Run `stm preview <theme>` to see them rendered
 as true-colour swatches in your terminal.
 
 ### Tokyo Night — `tokyo-night`
@@ -1580,6 +1580,94 @@ Rosé Pine has no dedicated green; `foam` fills that slot and `rose` fills orang
 
 `red` is `waveRed`: Kanagawa's ANSI red (`autumnRed`) is too dark to read as a
 status colour on the bar.
+
+### Sonokai — `sonokai`
+
+| key | value |
+| --- | --- |
+| black | `0xff2c2e34` |
+| white | `0xffe2e2e3` |
+| red | `0xfffc5d7c` |
+| green | `0xff9ed072` |
+| blue | `0xff76cce0` |
+| yellow | `0xffe7c664` |
+| orange | `0xfff39660` |
+| magenta | `0xffb39df3` |
+| grey | `0xff7f8490` |
+
+### Sonokai Shusia — `sonokai-shusia`
+
+| key | value |
+| --- | --- |
+| black | `0xff2d2a2e` |
+| white | `0xffe3e1e4` |
+| red | `0xfff85e84` |
+| green | `0xff9ecd6f` |
+| blue | `0xff7accd7` |
+| yellow | `0xffe5c463` |
+| orange | `0xffef9062` |
+| magenta | `0xffab9df2` |
+| grey | `0xff848089` |
+
+### Sonokai Andromeda — `sonokai-andromeda`
+
+| key | value |
+| --- | --- |
+| black | `0xff2b2d3a` |
+| white | `0xffe1e3e4` |
+| red | `0xfffb617e` |
+| green | `0xff9ed06c` |
+| blue | `0xff6dcae8` |
+| yellow | `0xffedc763` |
+| orange | `0xfff89860` |
+| magenta | `0xffbb97ee` |
+| grey | `0xff7e8294` |
+
+### Sonokai Atlantis — `sonokai-atlantis`
+
+| key | value |
+| --- | --- |
+| black | `0xff2a2f38` |
+| white | `0xffe1e3e4` |
+| red | `0xffff6578` |
+| green | `0xff9dd274` |
+| blue | `0xff72cce8` |
+| yellow | `0xffeacb64` |
+| orange | `0xfff69c5e` |
+| magenta | `0xffba9cf3` |
+| grey | `0xff828a9a` |
+
+### Sonokai Maia — `sonokai-maia`
+
+| key | value |
+| --- | --- |
+| black | `0xff273136` |
+| white | `0xffe1e2e3` |
+| red | `0xfff76c7c` |
+| green | `0xff9cd57b` |
+| blue | `0xff78cee9` |
+| yellow | `0xffe3d367` |
+| orange | `0xfff3a96a` |
+| magenta | `0xffbaa0f8` |
+| grey | `0xff82878b` |
+
+### Sonokai Espresso — `sonokai-espresso`
+
+| key | value |
+| --- | --- |
+| black | `0xff312c2b` |
+| white | `0xffe4e3e1` |
+| red | `0xfff86882` |
+| green | `0xffa6cd77` |
+| blue | `0xff81d0c9` |
+| yellow | `0xfff0c66f` |
+| orange | `0xfff08d71` |
+| magenta | `0xff9fa0e1` |
+| grey | `0xff90817b` |
+
+The six Sonokai styles come from [sainnhe/sonokai](https://github.com/sainnhe/sonokai)
+(MIT). `black` is Sonokai's `bg0`, the editor background, not its darker
+`black` shade.
 
 ### Screenshots
 
