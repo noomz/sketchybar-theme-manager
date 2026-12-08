@@ -933,7 +933,7 @@ BEGIN { FS = "\t"; ng = 0 }
     printf("%s: [groups] invalid group name \"%s\" (want lower-case [a-z][a-z0-9_-], max 30)\n", prog, slug) > "/dev/stderr"
     bad = 1; next
   }
-  if (slug == "compact" || slug == "row" || slug == "next" || slug == "prev") {
+  if (slug == "compact" || slug == "row" || slug == "next" || slug == "prev" || slug == "toggle") {
     printf("%s: [groups] group name \"%s\" is reserved by compact\n", prog, slug) > "/dev/stderr"
     bad = 1; next
   }
