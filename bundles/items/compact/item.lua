@@ -116,6 +116,18 @@ return function(sbar, opts, colors)
         end
       end
     end
+    -- The all pill: one for every display (no slot), it ungroups the bar and
+    -- groups it again. plugin.sh draws it and moves it to the left end.
+    local toggle = sbar.add("item", opts.name .. ".toggle", {
+      position = "right",
+      drawing = false,
+      icon = { drawing = false },
+      label = { string = "all", color = colors.grey },
+      background = { drawing = false },
+    })
+    toggle:subscribe("mouse.clicked", function(e)
+      run(e, "toggle")
+    end)
   end
 
   local events = { "routine", "forced" }

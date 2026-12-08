@@ -138,7 +138,7 @@ sets() { printf '%s\n' "$SB" | grep -c -E '^--(set|trigger)$'; }
 it "lint, manifest: position right, display + wake events, mode shrink|page|groups, grey (I.cmp, I.pg, I.grp, V4)"
 STM_ROOT="$REPO_ROOT" run_stm --porcelain lint item:compact
 assert_status 0
-assert_eq 'version = "0.4.1"' "$(grep '^version' "$BUNDLE/item.toml")"
+assert_eq 'version = "0.5.0"' "$(grep '^version' "$BUNDLE/item.toml")"
 assert_eq 'default_position = "right"' "$(grep '^default_position' "$BUNDLE/item.toml")"
 assert_eq 'events = ["display_change", "system_woke"]' "$(grep '^events' "$BUNDLE/item.toml")"
 assert_eq 'update_freq = 30' "$(grep '^update_freq' "$BUNDLE/item.toml")"
@@ -214,6 +214,9 @@ Work = "cpu"
 ' \
   '[groups]
 row = "cpu"
+' \
+  '[groups]
+toggle = "cpu"
 ' \
   '[groups]
 work = ""
@@ -1043,7 +1046,12 @@ done_it
 
 GRP="work:stm.a,stm.b;media:stm.c"
 BG1=0xff1e1e2e
-MOVE_GROUPS=$(printf '%s\n' --move stm.compact.work.1 after stm.compact --move stm.compact.media.1 after stm.compact.work.1 --)
+# The pill chain goes after the last bar item that is not compact's own or a
+# popup row (vpn in gbar), the all pill last: the left end of the right items.
+MOVE_GROUPS=$(printf '%s\n' --move stm.compact.work.1 after vpn --move stm.compact.media.1 after stm.compact.work.1 --move stm.compact.toggle after stm.compact.media.1 --)
+# gbar — the bar for the groups scenes: a pill and a popup row after vpn, as
+# the live bar has them once the pills moved.
+gbar() { bar logo stm.a stm.b stm.c stm.compact vpn stm.compact.work.1 stm.compact.toggle stm.a.row.0 >"$FIX/bar"; }
 
 # groups [VAR=value...] — one plugin run in groups mode.
 groups() {
@@ -1095,11 +1103,13 @@ done_it
 it "groups: a bundled member's sub-item follows its mask; popup rows and lookalikes do not"
 assert_contains "$SB" "$(printf '%s\n' --set stm.b.icon display=1)"
 assert_not_contains "$SB" "stm.a.row.0"
-assert_not_contains "$SB" "stm.bx"
+assert_not_contains "$SB" "$(printf '%s\n' --set stm.bx)"
 assert_contains "$QUERIES" "query --query bar"
 done_it
 
 it "groups: the same scene twice sends no trigger and no set, so a member's own updates decide nothing"
+ugroups
+assert_eq "$(printf '%s\n' --set stm.compact update_freq=30)" "$(printf '%s\n' "$SB" | grep -A 2 '^--set$')" "the last bar item held: back to 30 s, nothing else"
 ugroups
 assert_eq "" "$(triggers)"
 assert_eq 0 "$(sets)"
@@ -1186,20 +1196,26 @@ done_it
 
 it "groups, one display: first group shown, other group hidden, pills drawn (I.grp, #35)"
 displays "1 0 1728 1117" >"$FIX/displays"
+gbar
 groups
 assert_contains "$SB" "$(printf '%s\n' --set stm.a display=1)"
 assert_contains "$SB" "$(printf '%s\n' --set stm.b display=1)"
 assert_contains "$SB" "$(printf '%s\n' --set stm.c drawing=off)"
 assert_contains "$SB" "$(gpill 1 work white)"
 assert_contains "$SB" "$(gpill 1 media grey)"
-assert_contains "$SB" "$(printf '%s\n' --move stm.compact.work.1 after stm.compact --move stm.compact.media.1 after stm.compact.work.1)"
+assert_contains "$SB" "$(printf '%s\n' --set stm.compact.toggle drawing=on label=all "label.color=$GREY" background.drawing=off)"
+assert_contains "$SB" "$MOVE_GROUPS"
 done_it
 
-it "groups: two queries (displays, its own item for the bar's displays), no osascript (I.grp, #35)"
+it "groups: three queries (displays, its own item for the bar's displays, the bar), no osascript (I.grp, #35)"
 assert_eq "query --query displays
-query --query stm.compact" "$QUERIES"
+query --query stm.compact
+query --query bar" "$QUERIES"
 assert_eq 0 "$(printf '%s\n' "$SB" | grep -c -E '^--trigger$')" "no trigger: the masks are the message"
-assert_eq "freq 30
+assert_contains "$SB" "$(printf '%s\n' --set stm.compact update_freq=2)" "a new last bar item: 2 s until it holds"
+assert_eq "freq 2
+tail vpn
+tog 0
 hid -
 disp 1
 group 1 work
@@ -1215,9 +1231,12 @@ done_it
 
 it "groups: the same scene twice sends the pill moves and nothing else, which stacks the bar again (V72, B27)"
 groups
+assert_contains "$SB" "$(printf '%s\n' --set stm.compact update_freq=30)" "the last bar item held"
+groups
 assert_eq "$MOVE_GROUPS" "$SB"
 assert_eq "query --query displays
-query --query stm.compact" "$QUERIES"
+query --query stm.compact
+query --query bar" "$QUERIES"
 done_it
 
 it "groups: a click on the pill already selected stacks the bar again, without asking it (V72, V68, B27)"
@@ -1335,7 +1354,8 @@ assert_not_contains "$SB" "background.color"
 done_it
 
 it "groups: the chevron and a faster rate are reset once (I.grp, #35)"
-gstate "freq 2" "hid c"
+gbar
+gstate "freq 2" "hid c" "tail vpn"
 groups
 assert_contains "$SB" "$(printf '%s\n' --set stm.compact drawing=off popup.drawing=off update_freq=30)"
 assert_contains "$(cat "$ST")" "freq 30"
@@ -1363,6 +1383,85 @@ assert_contains "$SB" "$(printf '%s\n' --set stm.c drawing=off)"
 assert_contains "$SB" "$(printf '%s\n' --set stm.compact.media.2 drawing=off)"
 assert_not_contains "$(cat "$ST")" "disp 2"
 assert_not_contains "$(cat "$ST")" "group 2"
+done_it
+
+it "groups: a click on the all pill ungroups every display, without asking the bar; selections stay (I.grp, toggle)"
+fresh
+displays "1 0 1728 1117" >"$FIX/displays"
+gbar
+groups
+groups
+groups STM_CMP_ACTION=toggle SENDER=mouse.clicked
+assert_eq "" "$QUERIES"
+assert_contains "$SB" "$(printf '%s\n' --set stm.c display=1 drawing=on)"
+assert_contains "$SB" "$(gpill 1 work grey)"
+assert_contains "$SB" "$(gpill 1 media grey)"
+assert_contains "$SB" "$(printf '%s\n' --set stm.compact.toggle drawing=on label=all "label.color=$WHITE" background.drawing=on "background.color=$BG1")"
+assert_contains "$SB" "$MOVE_GROUPS" "a click run anchors on the cached last bar item"
+assert_contains "$(cat "$ST")" "ungrouped 1"
+assert_contains "$(cat "$ST")" "group 1 work"
+assert_contains "$(cat "$ST")" "mask stm.c 1"
+assert_not_contains "$(cat "$ST")" "off stm."
+done_it
+
+it "groups: ungrouped survives a reload (I.grp, toggle)"
+groups SENDER=forced
+assert_contains "$SB" "$(printf '%s\n' --set stm.c display=1)"
+assert_eq 0 "$(printf '%s\n' "$SB" | grep -c '^drawing=off$')" "no member is hidden"
+assert_contains "$(cat "$ST")" "ungrouped 1"
+done_it
+
+it "groups: a second click on the all pill groups the bar again on the kept selection (I.grp, toggle)"
+groups STM_CMP_ACTION=toggle SENDER=mouse.clicked
+assert_eq "" "$QUERIES"
+assert_contains "$SB" "$(printf '%s\n' --set stm.c drawing=off)"
+assert_contains "$SB" "$(gpill 1 work white)"
+assert_contains "$SB" "$(printf '%s\n' --set stm.compact.toggle drawing=on label=all "label.color=$GREY" background.drawing=off)"
+assert_not_contains "$(cat "$ST")" "ungrouped"
+assert_contains "$(cat "$ST")" "tog 0"
+done_it
+
+it "groups: a group pill click while ungrouped groups the bar on that group (I.grp, toggle)"
+groups STM_CMP_ACTION=toggle SENDER=mouse.clicked
+gclick 1 media
+assert_contains "$SB" "$(gpill 1 media white)"
+assert_contains "$SB" "$(printf '%s\n' --set stm.a drawing=off)"
+assert_not_contains "$(cat "$ST")" "ungrouped"
+assert_contains "$(cat "$ST")" "group 1 media"
+done_it
+
+it "groups: ungrouped, every bundled unit draws full and its sub-items get every display (I.grp, toggle)"
+ubar "1 0 1728 1117" "2 1728 2560 1440"
+ugroups
+ugroups STM_CMP_ACTION=toggle SENDER=mouse.clicked
+assert_eq "$(trigger_of full full full)" "$(triggers)"
+assert_contains "$SB" "$(printf '%s\n' --set stm.c display=1,2)"
+assert_contains "$(cat "$ST")" "mask stm.b.icon 1,2" "already on both displays: kept, not sent again"
+done_it
+
+it "groups: the pills never anchor on an item of compact or a popup row, so nothing is moved onto itself (I.grp)"
+fresh
+displays "1 0 1728 1117" >"$FIX/displays"
+bar logo stm.compact stm.compact.work.1 stm.compact.media.1 stm.compact.toggle stm.compact.row.0 stm.x.row.1 >"$FIX/bar"
+groups
+assert_contains "$SB" "$(printf '%s\n' --move stm.compact.work.1 after logo)"
+assert_eq "" "$(printf '%s\n' "$SB" | awk '$0 == "--move" { n = 1; next } n == 1 { a = $0; n = 2; next } n == 2 { n = 3; next } n == 3 { if ($0 == a) print a; n = 0 }')" "no --move X after X"
+bar stm.compact stm.compact.work.1 stm.compact.toggle >"$FIX/bar"
+fresh
+groups
+assert_contains "$SB" "$(printf '%s\n' --move stm.compact.work.1 after stm.compact)" "no foreign item: after compact itself"
+assert_not_contains "$(cat "$ST")" "tail "
+done_it
+
+it "groups: a cached last bar item that names compact or is not a name is never used (I.grp)"
+for bad in "tail stm.compact.work.1" "tail stm.compact" "tail --bar" "tail a;b"; do
+  gstate "freq 30" "hid -" "disp 1" "group 1 work" "$bad"
+  groups STM_CMP_ACTION=toggle SENDER=mouse.clicked
+  assert_contains "$SB" "$(printf '%s\n' --move stm.compact.work.1 after stm.compact)" "[$bad]"
+  assert_not_contains "$SB" "--bar" "[$bad]"
+  assert_not_contains "$SB" "a;b" "[$bad]"
+done
+fresh
 done_it
 
 it "page: arrow colours that are not 0xAARRGGBB are never sent (V14)"
@@ -1412,7 +1511,7 @@ if handlers["stm_expand"] then
   print("expand")
   handlers["stm_expand"]({ SENDER = "stm_expand", STM_EXPAND = "on" })
 end
-for _, n in ipairs({ "stm.compact.prev", "stm.compact.next", "stm.compact.work.3", "stm.compact.media.1" }) do
+for _, n in ipairs({ "stm.compact.prev", "stm.compact.next", "stm.compact.work.3", "stm.compact.media.1", "stm.compact.toggle" }) do
   if clicks[n] then clicks[n]({ SENDER = "mouse.clicked" }) end
 end
 EOF
@@ -1442,7 +1541,11 @@ assert_contains "$gout" "STM_WHITE='0x00000001' STM_GREY='0x00000005'" "pill col
 assert_contains "$gout" "STM_BG1='0x00000002'" "active pill background comes from the palette"
 assert_eq "exec STM_CMP_MODE='groups' STM_CMP_ACTION='select:work:3' STM_WHITE='0x00000001' STM_GREY='0x00000005' STM_COMPACT_UNITS='ai:normal:full short icon,clock:pin:full short' STM_COMPACT_GROUPS='work:stm.cpu,stm.mem;media:spotify' STM_BG1='0x00000002' NAME='stm.compact' SENDER='mouse.clicked' '/p/plugins/stm/compact.sh'" "$(printf '%s\n' "$gout" | grep "STM_CMP_ACTION='select:work:3'")"
 assert_contains "$gout" "STM_CMP_ACTION='select:media:1'" "a pill click names its group and its display slot"
-assert_eq 2 "$(printf '%s\n' "$gout" | grep -c "SENDER='mouse.clicked'")" "only the two clicked pills ran"
+assert_eq 3 "$(printf '%s\n' "$gout" | grep -c "SENDER='mouse.clicked'")" "only the two clicked pills and the all pill ran"
+assert_contains "$gout" "STM_CMP_ACTION='toggle'" "the all pill click"
+assert_contains "$gout" "add item stm.compact.toggle {background={drawing=false} drawing=false icon={drawing=false} label={color=5 string=all} position=right}" "one all pill, no slot, grey, hidden"
+assert_eq 1 "$(printf '%s\n' "$gout" | grep -c '^add item stm\.compact\.toggle')"
+assert_not_contains "$out" "stm.compact.toggle" "shrink adds no all pill"
 done_it
 
   it "item.lua: stm_expand goes unsettled, runs the plugin, no form trigger (V61, V70)"
