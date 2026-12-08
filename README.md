@@ -634,7 +634,8 @@ provider, `stm.ai.<provider>`, with `stm.ai.<provider>.icon` and
 `stm.ai.<provider>.pill` as its shape needs; `compact` adds the chevron
 `stm.compact` and its popup rows, with `mode = "page"` the arrows
 `stm.compact.prev` and `stm.compact.next`, and with `mode = "groups"` one pill
-per group per display slot, `stm.compact.<group>.<display>`; `expand` is `stm.expand`; `tokens` adds the popup rows
+per group per display slot, `stm.compact.<group>.<display>`, plus the `all` pill
+`stm.compact.toggle`; `expand` is `stm.expand`; `tokens` adds the popup rows
 `stm.tokens.row.*`). These files are kept out of the `verify` baseline and go
 into the owned `backup`.
 
@@ -1042,7 +1043,8 @@ listed in two groups is refused, because a display cannot choose both. Group
 names are lower-case `[a-z][a-z0-9_-]`, at most 8 groups, at most 16 items
 each. `compact` cannot be a member: it is the selector itself.
 
-Each display gets one pill per group, at the right end of its bar. The active
+Each display gets one pill per group, at the left end of the items on the
+right of its bar, so items added later never land left of them. The active
 group's pill is white with a box; the others are grey without one. A pill click
 puts that display on that group: the group's members are put on the display and
 every other member is taken off the bar. An installed stm item goes as a whole,
@@ -1056,10 +1058,17 @@ renamed away — gets the first group in the order you wrote them. Only the
 displays your bar is on take part: with `display = "main"` the other displays
 get no pill and claim no group, so no member is moved to a display with no bar.
 
+Left of the pills sits one more pill, `all`. A click on it ungroups the bar:
+every group shows on every display, `all` gets the box and the group pills go
+grey. Click `all` again, or any group pill, to group the bar again; each
+display goes back to the group it had (or to the one you clicked). `all` acts
+on every display at once, and a reload keeps it. `toggle` is reserved and
+cannot be a group name.
+
 Nothing is measured in this mode: a group that is wider than the bar is clipped
 by SketchyBar, so keep each group inside one display's width. `pin`/`high`,
 `normal` and `low` mean nothing here, the `»` and the `‹` `›` arrows are not
-used, and a display change costs `sketchybar --query displays`, one query of `stm.compact` and, with installed stm items, `--query bar` — a pill
+used, and a display change costs `sketchybar --query displays`, one query of `stm.compact` and `--query bar` — a pill
 click asks the bar nothing.
 
 ```toml
