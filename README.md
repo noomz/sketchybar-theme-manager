@@ -753,6 +753,7 @@ icon = "tag"        # tag | image — a text tag, or a provider image (below)
 claude = "auto"     # auto | worst | 5h | 7d | sonnet | opus | windows | cost | off
 codex = "auto"      # auto | worst | 5h | weekly | windows | cost | off
 gemini = "auto"     # auto | worst | off
+antigravity = "auto" # auto | worst | off
 grok = "auto"       # auto | billing | off
 openrouter = "auto" # auto | balance | quota | off
 claude_accounts = "merged" # merged | split — one Claude segment, or one per account
@@ -777,21 +778,23 @@ The JSON is read by one `osascript` (JavaScript) run, so nothing else needs
 installing.
 
 Each provider gets its own segment, always in the order Claude, Codex, Gemini,
-Grok, OpenRouter from left to right, wherever the item sits. A segment starts
-with a text tag — `CL`, `CX`, `GE`, `GK`, `OR` — not a logo, coloured by that
-provider's most used window: green, yellow from 50%, red from 80% (the bands
-Agents Usage Bar uses). Click a segment, or its tag, for its own popup.
+Antigravity, Grok, OpenRouter from left to right, wherever the item sits. A
+segment starts with a text tag — `CL`, `CX`, `GE`, `AG`, `GK`, `OR` — not a
+logo, coloured by that provider's most used window: green, yellow from 50%,
+red from 80% (the bands Agents Usage Bar uses). Click a segment, or its tag,
+for its own popup.
 
 stm ships no logos. With `icon = "image"`, each segment shows, first match
 wins:
 
 1. your own PNG, `icons/ai/<provider>.png` in your SketchyBar config folder
    (eg `~/.config/sketchybar/icons/ai/claude.png`), where `<provider>` is
-   `claude`, `codex`, `gemini`, `grok` or `openrouter`. Any square size
-   works; it is drawn about 13 pt tall. It must be a plain file named exactly
-   that (lower case, `.png`), not a symlink.
+   `claude`, `codex`, `gemini`, `antigravity`, `grok` or `openrouter`. Any
+   square size works; it is drawn about 13 pt tall. It must be a plain file
+   named exactly that (lower case, `.png`), not a symlink.
 2. the installed app's icon: Claude for `claude`; Codex, then ChatGPT for
-   `codex`. Gemini, Grok and OpenRouter have no app.
+   `codex`; Antigravity for `antigravity`. Gemini, Grok and OpenRouter have
+   no app.
 3. the text tag.
 
 The lookup runs when the bar reloads and when the Mac wakes, so reload the bar
@@ -805,7 +808,7 @@ all:
 | Value | Shows |
 | --- | --- |
 | `auto` | the first metric after it in the list above (`worst`, `billing` or `balance`), and no segment while the provider has nothing to show — not signed in, or not in Agents Usage Bar |
-| `worst` | the provider's most used window across its accounts, eg ` 76% 7d` (Codex's weekly window is `wk`) |
+| `worst` | the provider's most used window across its accounts, eg ` 76% 7d` (Codex's weekly window is `wk`; Antigravity's is `5h` or `7d`) |
 | `5h` `7d` `sonnet` `opus` | that Claude window, the highest across accounts: ` 41% 5h`, ` 79% 7d`, ` 12% 7d-s`, ` 62% 7d-o` |
 | `5h` `weekly` | that Codex window: ` 3% 5h`, ` 14% wk` |
 | `billing` | Grok's billing window, eg ` 41%` |
@@ -819,8 +822,8 @@ segment per account that has windows, up to four, each with the provider's
 metric for that account alone. Each provider is set on its own, so Claude can
 split while Codex stays merged. Its popup lists that account's windows, under
 a head with the account's full name and spend; the fourth segment's popup
-counts any accounts left over. Gemini, Grok and OpenRouter have no accounts and
-always keep one segment.
+counts any accounts left over. Gemini, Antigravity, Grok and OpenRouter have
+no accounts and always keep one segment.
 `account_label` sets what goes in front of each account's number:
 
 - `short` (default): the shortest prefix, one to three letters, that no other
@@ -851,8 +854,10 @@ is nothing on the bar and `aub` is never run.
 A popup starts with the provider's spend and tokens today and the time of the
 data. Then, per account, a row with the account's spend (`no limit` for an
 account without windows) and one row per window — a usage bar, the use and the
-time to reset. Gemini lists its models, Grok adds the credit used out of its
-limit, and OpenRouter shows the credit used and left and its limit. The last
+time to reset. Gemini lists its models. Antigravity lists each model group's
+5h and 7d window, and the bar shows the fullest of those with `5h` or `7d`
+after the number. Grok adds the credit used out of its limit, and OpenRouter
+shows the credit used and left and its limit. The last
 row opens Agents Usage Bar (or its download page when `aub` is missing).
 Ollama Cloud has no segment.
 

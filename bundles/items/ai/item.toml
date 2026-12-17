@@ -4,7 +4,7 @@
 # Installed with `stm install item:ai`; options go in stm.config.toml
 # (or a theme's palette) under [item.ai].
 name = "ai"
-version = "0.5.1"
+version = "0.6.0"
 dialects = ["lua"]
 files = ["item.lua", "plugin.sh"]
 colors = ["green", "yellow", "red", "grey", "white", "black", "bg1", "popup_bg", "popup_border"]
@@ -27,9 +27,9 @@ values = ["plain", "pill", "split"]
 default = "split"
 
 # What stands for each provider (stm ships no logo):
-#   tag    a text tag: CL CX GE GK OR
+#   tag    a text tag: CL CX GE AG GK OR
 #   image  your own <config dir>/icons/ai/<provider>.png (square, drawn ~13 pt), else the
-#          installed app's icon (Claude; Codex, then ChatGPT), else the tag
+#          installed app's icon (Claude; Codex, then ChatGPT; Antigravity), else the tag
 [options.icon]
 values = ["tag", "image"]
 default = "tag"
@@ -51,6 +51,12 @@ values = ["auto", "worst", "5h", "weekly", "windows", "cost", "off"]
 default = "auto"
 
 [options.gemini]
+values = ["auto", "worst", "off"]
+default = "auto"
+
+# Antigravity's windows are "<group> 5h" and "<group> 7d". auto and worst
+# show the fullest one, with that period after the number.
+[options.antigravity]
 values = ["auto", "worst", "off"]
 default = "auto"
 
