@@ -18,6 +18,7 @@ return function(sbar, opts, colors)
     { id = "claude", tag = "CL", accounts = true },
     { id = "codex", tag = "CX", accounts = true },
     { id = "gemini", tag = "GE" },
+    { id = "antigravity", tag = "AG" },
     { id = "grok", tag = "GK" },
     { id = "openrouter", tag = "OR" },
   }
