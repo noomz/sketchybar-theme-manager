@@ -78,11 +78,11 @@ run_plugin() {
     NAME=stm.ai SENDER=routine STM_AUB="$SANDBOX/aub" AUB_JSON="$json" \
     STM_NOW=$NOW STM_OPEN="$SANDBOX/open" \
     STM_GREEN=$GREEN STM_YELLOW=$YELLOW STM_RED=$RED STM_GREY=$GREY STM_WHITE=$WHITE \
-    STM_AI_SHAPE=split STM_AI_CLAUDE=auto STM_AI_CODEX=auto STM_AI_GEMINI=auto STM_AI_GROK=auto \
-    STM_AI_OPENROUTER=auto \
+    STM_AI_SHAPE=split STM_AI_CLAUDE=auto STM_AI_CODEX=auto STM_AI_GEMINI=auto \
+    STM_AI_ANTIGRAVITY=auto STM_AI_GROK=auto STM_AI_OPENROUTER=auto \
     STM_AI_CW_CLAUDE=7.93 STM_AI_PAD_CLAUDE=12 STM_AI_CW_CODEX=7.93 STM_AI_PAD_CODEX=12 \
-    STM_AI_CW_GEMINI=7.93 STM_AI_PAD_GEMINI=12 STM_AI_CW_GROK=7.93 STM_AI_PAD_GROK=12 \
-    STM_AI_CW_OPENROUTER=7.93 STM_AI_PAD_OPENROUTER=12 \
+    STM_AI_CW_GEMINI=7.93 STM_AI_PAD_GEMINI=12 STM_AI_CW_ANTIGRAVITY=7.93 STM_AI_PAD_ANTIGRAVITY=12 \
+    STM_AI_CW_GROK=7.93 STM_AI_PAD_GROK=12 STM_AI_CW_OPENROUTER=7.93 STM_AI_PAD_OPENROUTER=12 \
     "$@" /bin/sh "$PLUGIN" >/dev/null 2>&1
   SB=$(cat "$SB_LOG" 2>/dev/null || true)
   SB_CALLS=$(grep -c . "$SB_LOG.calls" 2>/dev/null || true)
@@ -193,10 +193,10 @@ assert_eq "" "$(seg stm.ai.claude)" "claude off"
 assert_eq "" "$(seg stm.ai.claude.row.head)" "claude off: no popup"
 assert_eq "" "$(seg stm.ai.grok)" "grok off"
 assert_contains "$(seg stm.ai.codex)" "label= 14% wk"
-run_plugin "$FIXTURE" STM_AI_CLAUDE=off STM_AI_CODEX=off STM_AI_GEMINI=off STM_AI_GROK=off STM_AI_OPENROUTER=off
+run_plugin "$FIXTURE" STM_AI_CLAUDE=off STM_AI_CODEX=off STM_AI_GEMINI=off STM_AI_ANTIGRAVITY=off STM_AI_GROK=off STM_AI_OPENROUTER=off
 assert_eq "" "$AUB_ARGS" "every key off: no aub"
 assert_eq "" "$SB" "every key off: nothing to set"
-run_plugin "$FIXTURE" STM_AI_CLAUDE=evil STM_AI_CODEX=off STM_AI_GEMINI=off STM_AI_GROK=off STM_AI_OPENROUTER=off
+run_plugin "$FIXTURE" STM_AI_CLAUDE=evil STM_AI_CODEX=off STM_AI_GEMINI=off STM_AI_ANTIGRAVITY=off STM_AI_GROK=off STM_AI_OPENROUTER=off
 assert_eq "" "$AUB_ARGS" "a value outside the manifest counts as off"
 done_it
 
@@ -219,6 +219,7 @@ done
 run_plugin "$J" STM_AI_GEMINI=off STM_AI_CLAUDE=windows STM_AI_SHAPE=pill STM_FORM=hidden
 assert_eq "$(lines --set stm.ai.claude drawing=off popup.drawing=off --set stm.ai.claude.icon drawing=off \
   --set stm.ai.claude.pill drawing=off --set stm.ai.codex drawing=off popup.drawing=off \
+  --set stm.ai.antigravity drawing=off popup.drawing=off \
   --set stm.ai.grok drawing=off popup.drawing=off --set stm.ai.openrouter drawing=off popup.drawing=off)" "$SB" "hidden"
 assert_eq "" "$AUB_ARGS" "hidden: no aub run"
 assert_eq 1 "$SB_CALLS" "hidden: one sketchybar call"
@@ -342,7 +343,35 @@ gemini 5h _50%
 gemini 7d _50%
 gemini primary _50%
 gemini secondary _50%
+antigravity 5h _50%
 EOF
+done_it
+
+it "antigravity lists each group window and keeps 5h and 7d in the name (V53, V55)"
+printf '{"asOf":"2026-10-08T05:49:39Z","providers":[{"id":"antigravity","status":"ok","accounts":[],"quotaWindows":[{"name":"Gemini Models 7d","utilization":0.25},{"name":"Gemini Models 5h","utilization":0},{"name":"Claude and GPT models 7d","utilization":1},{"name":"Claude and GPT models 5h","utilization":0.5}]}]}' >"$J"
+run_plugin "$J"
+assert_eq "$(shown x "100% 7d" "$WHITE" 68)" "$(seg stm.ai.antigravity)" "fullest window, with its period"
+assert_eq "$(lines drawing=on "background.color=$RED")" "$(seg stm.ai.antigravity.icon)" "band of that window"
+assert_eq "$(lines drawing=on "icon=Gemini Models 7d" "icon.color=$WHITE" "label=██▌░░░░░░░  25%" \
+  "label.color=$GREEN")" "$(seg stm.ai.antigravity.row.0)" "short group kept whole"
+assert_eq "$(lines drawing=on "icon=Gemini Models 5h" "icon.color=$WHITE" "label=░░░░░░░░░░   0%" \
+  "label.color=$GREEN")" "$(seg stm.ai.antigravity.row.1)" "5h of the same group"
+assert_contains "$(seg stm.ai.antigravity.row.2)" "icon=Claude and GP 7d"
+assert_contains "$(seg stm.ai.antigravity.row.3)" "icon=Claude and GP 5h"
+assert_eq "$(hidden)" "$(seg stm.ai.claude)" "auto, no window: hidden"
+run_plugin "$J" STM_AI_PERIOD=off
+assert_eq "$(shown x "100%" "$WHITE" 44)" "$(seg stm.ai.antigravity)" "period off drops 7d"
+run_plugin "$FIXTURE"
+assert_eq "$(hidden)" "$(seg stm.ai.antigravity)" "auto, absent: hidden"
+run_plugin "$FIXTURE" STM_AI_ANTIGRAVITY=worst
+assert_eq "$(shown x "--" "$GREY" 28)" "$(seg stm.ai.antigravity)" "explicit, absent: --"
+printf '{"asOf":"2026-10-08T05:49:39Z","providers":[{"id":"antigravity","status":"unauthenticated"}]}' >"$J"
+run_plugin "$J" STM_AI_ANTIGRAVITY=worst
+assert_eq "$(shown x "sign in" "$GREY" 68)" "$(seg stm.ai.antigravity)" "signed out"
+assert_eq "$(lines drawing=on "icon=Antigravity" "icon.color=$GREY" "label=sign in" "label.color=$GREY")" \
+  "$(seg stm.ai.antigravity.row.0)" "display name from the id"
+run_plugin "$FIXTURE" STM_AI_ANTIGRAVITY=off
+assert_eq "" "$(seg stm.ai.antigravity)" "off: no segment"
 done_it
 
 it "stale after 900 s: every shown segment keeps its value, grey (V50, V54)"
@@ -671,8 +700,8 @@ assert_eq "$(lines icon.background.image=app.com.openai.codex icon.background.im
 assert_eq "$(lines drawing=off icon=GE icon.background.drawing=off)" "$(seg stm.ai.gemini.icon)" "gemini: no app, tag"
 assert_eq "$(lines drawing=on "background.color=$GREEN" icon=GK icon.background.drawing=off)" \
   "$(seg stm.ai.grok.icon)" "grok: tag"
-assert_eq 2 "$SB_CALLS" "one probe (codex) + the update"
-assert_eq "$(lines "claude file" "codex app.com.openai.codex" "gemini none" "grok none" "openrouter none")" \
+assert_eq 3 "$SB_CALLS" "codex probe + antigravity probe + the update"
+assert_eq "$(lines "claude file" "codex app.com.openai.codex" "gemini none" "antigravity none" "grok none" "openrouter none")" \
   "$(cat "$CACHE")" "cache: one line per segment"
 done_it
 
@@ -686,10 +715,28 @@ assert_eq "$(lines icon.background.image=app.com.openai.codex icon.background.im
   icon.background.image=app.com.openai.chat icon.background.image.scale=0.625 \
   drawing=on "background.color=$GREEN" icon= icon.background.drawing=on)" \
   "$(seg stm.ai.codex.icon)" "codex app missing: ChatGPT"
-assert_eq 4 "$SB_CALLS" "three probes + the update"
+assert_eq 5 "$SB_CALLS" "four probes + the update"
 icon_run forced
 assert_contains "$(seg stm.ai.codex.icon)" "icon=CX"
-assert_eq "$(lines "claude none" "codex none" "gemini none" "grok none" "openrouter none")" "$(cat "$CACHE")" "none cached"
+assert_eq "$(lines "claude none" "codex none" "gemini none" "antigravity none" "grok none" "openrouter none")" "$(cat "$CACHE")" "none cached"
+done_it
+
+it "icon image: antigravity uses the installed app, and a png wins (V57)"
+rm -f "$CACHE" "$ICONS"/*
+printf '{"asOf":"2026-10-08T05:49:39Z","providers":[{"id":"antigravity","status":"ok","quotaWindows":[{"name":"Gemini Models 7d","utilization":1}]}]}' >"$J"
+icon_run forced SB_APPS="com.google.antigravity" AUB_JSON="$J"
+assert_eq "$(lines icon.background.image=app.com.google.antigravity icon.background.image.scale=0.625 \
+  drawing=on "background.color=$RED" icon= icon.background.drawing=on)" \
+  "$(seg stm.ai.antigravity.icon)" "app icon on the split tag"
+assert_eq "$(lines "claude none" "codex none" "gemini none" "antigravity app.com.google.antigravity" \
+  "grok none" "openrouter none")" "$(cat "$CACHE")" "app id cached"
+cp "$SANDBOX/real.png" "$ICONS/antigravity.png"
+rm -f "$CACHE"
+icon_run forced SB_APPS="com.google.antigravity" AUB_JSON="$J"
+assert_eq "$(lines drawing=on "background.color=$RED" icon= icon.background.drawing=on \
+  "icon.background.image=$ICONS/antigravity.png" icon.background.image.scale=0.4)" \
+  "$(seg stm.ai.antigravity.icon)" "png before the app"
+assert_not_contains "$(seg stm.ai.antigravity.icon)" "com.google.antigravity"
 done_it
 
 it "icon image: a symlink, another name or a non-file is never used (V57)"
@@ -727,13 +774,13 @@ assert_eq "$(lines drawing=on "background.color=$YELLOW" icon= icon.background.d
 assert_eq "$(lines drawing=on "background.color=$GREEN" icon= icon.background.drawing=on)" \
   "$(seg stm.ai.codex.icon)" "cached app"
 icon_run system_woke
-assert_eq 3 "$SB_CALLS" "woke: codex probed again"
+assert_eq 4 "$SB_CALLS" "woke: codex and antigravity probed again"
 assert_contains "$(seg stm.ai.claude.icon)" "icon.background.image=$ICONS/claude.png"
 for bad in "claude app.com.evil" "codex app.com.anthropic.claudefordesktop" "claude /etc/x" "claude file
 codex none"; do
   printf '%s\n' "$bad" >"$CACHE"
   icon_run routine
-  assert_eq 3 "$SB_CALLS" "cache '$bad': codex probed again (2 ids)"
+  assert_eq 4 "$SB_CALLS" "cache '$bad': codex probed again (2 ids) and antigravity once"
 done
 done_it
 
@@ -955,7 +1002,7 @@ for s in claude.1 claude.2 claude.3 codex.0 grok; do
   assert_eq "$(hidden)" "$(seg stm.ai.$s)" "$s hidden"
 done
 assert_contains "$(seg stm.ai.claude.0.row.head)" "label=no cached usage yet"
-run_plugin "$FIXTURE" STM_AI_CLAUDE_ACCOUNTS=split STM_AI_CODEX_ACCOUNTS=split STM_AI_CODEX=off STM_AI_GEMINI=off STM_AI_GROK=off STM_AI_OPENROUTER=off \
+run_plugin "$FIXTURE" STM_AI_CLAUDE_ACCOUNTS=split STM_AI_CODEX_ACCOUNTS=split STM_AI_CODEX=off STM_AI_GEMINI=off STM_AI_ANTIGRAVITY=off STM_AI_GROK=off STM_AI_OPENROUTER=off \
   STM_FORM=hidden
 assert_eq "$(lines --set stm.ai.claude.0 drawing=off popup.drawing=off --set stm.ai.claude.0.icon drawing=off \
   --set stm.ai.claude.1 drawing=off popup.drawing=off --set stm.ai.claude.1.icon drawing=off \
@@ -967,7 +1014,7 @@ assert_eq drawing=on "$(seg stm.ai.claude.1.icon | head -n 1)" "icon: slot tag s
 rm -f "$CACHE"
 run_plugin "$FIXTURE" STM_AI_CLAUDE_ACCOUNTS=split STM_AI_CODEX_ACCOUNTS=split STM_AI_ICON=image STM_AI_ICON_DIR="$SANDBOX/no-icons" SENDER=forced \
   STM_AI_CODEX=off SB_APPS="com.anthropic.claudefordesktop"
-assert_eq 2 "$SB_CALLS" "one probe per provider, on slot 0"
+assert_eq 3 "$SB_CALLS" "claude and antigravity probed, on slot 0"
 assert_eq "$(lines icon.background.image=app.com.anthropic.claudefordesktop icon.background.image.scale=0.625 \
   drawing=on "background.color=$YELLOW" icon= icon.background.drawing=on)" "$(seg stm.ai.claude.0.icon)" "slot 0 probed"
 assert_eq "$(lines drawing=on "background.color=$GREEN" icon= icon.background.drawing=on \
@@ -980,7 +1027,7 @@ it "lint and install item:ai (V4, V9, I.fs, I.cfg)"
 STM_ROOT="$REPO_ROOT" run_stm --porcelain lint item:ai
 assert_status 0
 assert_eq "ok	item:ai" "$STM_OUT"
-assert_file_contains "$BUNDLE/item.toml" 'version = "0.5.1"'
+assert_file_contains "$BUNDLE/item.toml" 'version = "0.6.0"'
 D="$SANDBOX/cfg"
 make_lua_config "$D"
 STM_ROOT="$REPO_ROOT" run_stm --dir "$D" --no-reload install item:ai
@@ -988,7 +1035,7 @@ assert_status 0
 assert_files_equal "$PLUGIN" "$D/plugins/stm/ai.sh"
 loader=$(cat "$D/items_generated.lua")
 for opt in '["shape"] = "split"' '["claude"] = "auto"' '["codex"] = "auto"' '["gemini"] = "auto"' \
-  '["grok"] = "auto"' '["openrouter"] = "auto"' '["icon"] = "tag"' 'update_freq = 60,' 'events = { "system_woke" },' \
+  '["grok"] = "auto"' '["antigravity"] = "auto"' '["openrouter"] = "auto"' '["icon"] = "tag"' 'update_freq = 60,' 'events = { "system_woke" },' \
   'position = "right"'; do
   assert_contains "$loader" "$opt"
 done
@@ -1078,7 +1125,7 @@ local function finish_runs()
     if done then done("", 0) end
   end
 end
-local options = { shape = shape, icon = "tag", claude = "auto", codex = "auto", gemini = "auto", grok = "auto", openrouter = "auto" }
+local options = { shape = shape, icon = "tag", claude = "auto", codex = "auto", gemini = "auto", antigravity = "auto", grok = "auto", openrouter = "auto" }
 for k, v in metrics:gmatch("([%w_]+)=(%w+)") do
   options[k] = v
 end
@@ -1128,17 +1175,17 @@ EOF
   }
 
   it "item.lua: driver, segments left to right in fixed order, .icon left of main (V10, V33, I.ais)"
-  assert_eq "item stm.ai item stm.ai.claude item stm.ai.codex item stm.ai.gemini item stm.ai.grok item stm.ai.openrouter " \
+  assert_eq "item stm.ai item stm.ai.claude item stm.ai.codex item stm.ai.gemini item stm.ai.antigravity item stm.ai.grok item stm.ai.openrouter " \
     "$(names_of plain left)" "plain left"
-  assert_eq "item stm.ai item stm.ai.openrouter item stm.ai.grok item stm.ai.gemini item stm.ai.codex item stm.ai.claude " \
+  assert_eq "item stm.ai item stm.ai.openrouter item stm.ai.grok item stm.ai.antigravity item stm.ai.gemini item stm.ai.codex item stm.ai.claude " \
     "$(names_of pill right)" "pill right: added in reverse"
-  assert_eq "item stm.ai item stm.ai.claude.icon item stm.ai.claude item stm.ai.codex.icon item stm.ai.codex item stm.ai.gemini.icon item stm.ai.gemini item stm.ai.grok.icon item stm.ai.grok item stm.ai.openrouter.icon item stm.ai.openrouter " \
+  assert_eq "item stm.ai item stm.ai.claude.icon item stm.ai.claude item stm.ai.codex.icon item stm.ai.codex item stm.ai.gemini.icon item stm.ai.gemini item stm.ai.antigravity.icon item stm.ai.antigravity item stm.ai.grok.icon item stm.ai.grok item stm.ai.openrouter.icon item stm.ai.openrouter " \
     "$(names_of split center)" "split center"
-  assert_eq "item stm.ai item stm.ai.openrouter item stm.ai.openrouter.icon item stm.ai.grok item stm.ai.grok.icon item stm.ai.codex item stm.ai.codex.icon item stm.ai.claude item stm.ai.claude.icon " \
+  assert_eq "item stm.ai item stm.ai.openrouter item stm.ai.openrouter.icon item stm.ai.grok item stm.ai.grok.icon item stm.ai.antigravity item stm.ai.antigravity.icon item stm.ai.codex item stm.ai.codex.icon item stm.ai.claude item stm.ai.claude.icon " \
     "$(names_of split right "gemini=off")" "split right, gemini off"
   assert_eq "item stm.ai item stm.ai.codex item stm.ai.claude item stm.ai.claude.icon bracket stm.ai.claude.pill " \
-    "$(names_of pill right "claude=windows gemini=off grok=off openrouter=off")" "windows pill right"
-  assert_eq "item stm.ai " "$(names_of split left "claude=off codex=off gemini=off grok=off openrouter=off")" "all off: driver only"
+    "$(names_of pill right "claude=windows gemini=off antigravity=off grok=off openrouter=off")" "windows pill right"
+  assert_eq "item stm.ai " "$(names_of split left "claude=off codex=off gemini=off antigravity=off grok=off openrouter=off")" "all off: driver only"
   done_it
 
   it "item.lua: driver hidden with updates, segments carry tags (V42, V32, V14, I.ais)"
@@ -1146,7 +1193,7 @@ EOF
   assert_contains "$drv" "drawing=false"
   assert_contains "$drv" "updates=true"
   assert_contains "$drv" "update_freq=60"
-  for t in claude:CL codex:CX gemini:GE grok:GK openrouter:OR; do
+  for t in claude:CL codex:CX gemini:GE antigravity:AG grok:GK openrouter:OR; do
     assert_contains "$(line_of plain right "" "stm.ai.${t%%:*}")" "icon={color=$((0xff445566)) string=${t#*:}}"
     assert_contains "$(line_of split right "" "stm.ai.${t%%:*}.icon")" \
       "background={color=$((0xff445566)) drawing=true} icon={color=6 string=${t#*:}} label={drawing=false}"
@@ -1168,7 +1215,7 @@ EOF
 
   it "item.lua: popup rows per segment, none for off (V10, V55)"
   out=$(probe split right "grok=off")
-  for p in claude codex gemini openrouter; do
+  for p in claude codex gemini antigravity openrouter; do
     rows=$(printf '%s\n' "$out" | awk -v p="stm.ai.$p.row." '$1 == "item" && index($2, p) == 1 { print $2 }' | tr '\n' ' ')
     assert_eq "stm.ai.$p.row.head stm.ai.$p.row.0 stm.ai.$p.row.1 stm.ai.$p.row.2 stm.ai.$p.row.3 stm.ai.$p.row.4 stm.ai.$p.row.5 stm.ai.$p.row.6 stm.ai.$p.row.7 stm.ai.$p.row.8 stm.ai.$p.row.9 stm.ai.$p.row.10 stm.ai.$p.row.11 stm.ai.$p.row.foot " \
       "$rows" "$p rows"
@@ -1179,15 +1226,15 @@ EOF
 
   it "item.lua accounts split: four hidden slots per provider, rows each, one metrics pair per provider (V77, I.ais)"
   assert_eq "item stm.ai item stm.ai.claude.0 item stm.ai.claude.1 item stm.ai.claude.2 item stm.ai.claude.3 item stm.ai.grok " \
-    "$(names_of plain left "claude_accounts=split codex=off gemini=off openrouter=off")" "plain left"
+    "$(names_of plain left "claude_accounts=split codex=off gemini=off antigravity=off openrouter=off")" "plain left"
   assert_eq "item stm.ai item stm.ai.codex.3 item stm.ai.codex.3.icon item stm.ai.codex.2 item stm.ai.codex.2.icon item stm.ai.codex.1 item stm.ai.codex.1.icon item stm.ai.codex.0 item stm.ai.codex.0.icon " \
-    "$(names_of split right "codex_accounts=split claude=off gemini=off grok=off openrouter=off")" "split right: slot 0 leftmost"
+    "$(names_of split right "codex_accounts=split claude=off gemini=off antigravity=off grok=off openrouter=off")" "split right: slot 0 leftmost"
   assert_eq "item stm.ai item stm.ai.claude.0.icon item stm.ai.claude.0 bracket stm.ai.claude.0.pill item stm.ai.claude.1.icon item stm.ai.claude.1 bracket stm.ai.claude.1.pill item stm.ai.claude.2.icon item stm.ai.claude.2 bracket stm.ai.claude.2.pill item stm.ai.claude.3.icon item stm.ai.claude.3 bracket stm.ai.claude.3.pill " \
-    "$(names_of pill left "claude_accounts=split claude=windows codex=off gemini=off grok=off openrouter=off")" "windows pill per slot"
+    "$(names_of pill left "claude_accounts=split claude=windows codex=off gemini=off antigravity=off grok=off openrouter=off")" "windows pill per slot"
   assert_contains "$(line_of plain left "claude_accounts=split" stm.ai.claude.2)" "drawing=false"
   assert_contains "$(line_of split left "claude_accounts=split" stm.ai.claude.2.icon)" "drawing=false"
   assert_not_contains "$(line_of plain left "" stm.ai.claude)" "drawing=false"
-  out=$(probe split right "claude_accounts=split codex=off gemini=off grok=off openrouter=off")
+  out=$(probe split right "claude_accounts=split codex=off gemini=off antigravity=off grok=off openrouter=off")
   rows=$(printf '%s\n' "$out" | awk '$1 == "item" && $2 ~ /^stm\.ai\.claude\.3\.row\./ { print $2 }' | tr '\n' ' ')
   assert_eq "stm.ai.claude.3.row.head stm.ai.claude.3.row.0 stm.ai.claude.3.row.1 stm.ai.claude.3.row.2 stm.ai.claude.3.row.3 stm.ai.claude.3.row.4 stm.ai.claude.3.row.5 stm.ai.claude.3.row.6 stm.ai.claude.3.row.7 stm.ai.claude.3.row.8 stm.ai.claude.3.row.9 stm.ai.claude.3.row.10 stm.ai.claude.3.row.11 stm.ai.claude.3.row.foot " \
     "$rows" "slot 3 rows"
@@ -1196,14 +1243,14 @@ EOF
   assert_contains "$run1" "STM_AI_CLAUDE='auto' STM_AI_CLAUDE_ACCOUNTS='split' "
   assert_eq 1 "$(printf '%s\n' "$run1" | grep -o "STM_AI_CW_CLAUDE=" | grep -c .)" "one CW per provider"
   assert_eq 4 "$(printf '%s\n' "$out" | grep -c '^query stm.ai.claude.[0-3]$')" "every slot measured"
-  out=$(probe plain right "claude_accounts=split account_label=off percent=left period=off reset=on codex=off gemini=off grok=off openrouter=off" \
+  out=$(probe plain right "claude_accounts=split account_label=off percent=left period=off reset=on codex=off gemini=off antigravity=off grok=off openrouter=off" \
     ok "stm_compact=icon")
   assert_contains "$(printf '%s\n' "$out" | grep '^exec ' | head -1)" \
-    "STM_AI_CLAUDE_ACCOUNTS='split' STM_AI_CODEX='off' STM_AI_GEMINI='off' STM_AI_GROK='off' STM_AI_OPENROUTER='off' STM_AI_ACCOUNT_LABEL='off' STM_AI_PERCENT='left' STM_AI_PERIOD='off' STM_AI_RESET='on' STM_FORM="
+    "STM_AI_CLAUDE_ACCOUNTS='split' STM_AI_CODEX='off' STM_AI_GEMINI='off' STM_AI_ANTIGRAVITY='off' STM_AI_GROK='off' STM_AI_OPENROUTER='off' STM_AI_ACCOUNT_LABEL='off' STM_AI_PERCENT='left' STM_AI_PERIOD='off' STM_AI_RESET='on' STM_FORM="
   for s in 0 1 2 3; do
     assert_contains "$out" "set stm.ai.claude.$s {label={drawing=false}}"
   done
-  click=$(probe split right "claude_accounts=split codex=off gemini=off grok=off openrouter=off" ok "stm.ai.claude.1 mouse.clicked")
+  click=$(probe split right "claude_accounts=split codex=off gemini=off antigravity=off grok=off openrouter=off" ok "stm.ai.claude.1 mouse.clicked")
   assert_contains "$click" "set stm.ai.claude.1 {popup={drawing=toggle}}"
   assert_contains "$click" "set stm.ai.claude.0 {popup={drawing=false}}"
   done_it
@@ -1212,17 +1259,20 @@ EOF
   out=$(probe plain right "codex=windows gemini=off" ok "stm_compact=icon,stm_compact=icon,stm_compact=bogus,stm_compact=hidden")
   assert_eq "fire stm_compact=icon
 set stm.ai.claude {label={drawing=false}}
+set stm.ai.antigravity {label={drawing=false}}
 set stm.ai.grok {label={drawing=false}}
 set stm.ai.openrouter {label={drawing=false}}
 STM_FORM='icon' SENDER='stm_compact'
 fire stm_compact=icon
 fire stm_compact=bogus
 set stm.ai.claude {label={drawing=true}}
+set stm.ai.antigravity {label={drawing=true}}
 set stm.ai.grok {label={drawing=true}}
 set stm.ai.openrouter {label={drawing=true}}
 STM_FORM='full' SENDER='stm_compact'
 fire stm_compact=hidden
 set stm.ai.claude {label={drawing=false}}
+set stm.ai.antigravity {label={drawing=false}}
 set stm.ai.grok {label={drawing=false}}
 set stm.ai.openrouter {label={drawing=false}}
 STM_FORM='hidden' SENDER='stm_compact'" \
@@ -1260,8 +1310,8 @@ STM_FORM='hidden' SENDER='stm_compact'" \
 
   it "item.lua runs plugin.sh with options, colours and per-segment metrics (V14, V46, V56)"
   out=$(probe split right "codex=windows gemini=off")
-  env="exec STM_GREEN='0x00000001' STM_YELLOW='0x00000002' STM_RED='0x00000003' STM_GREY='0xff445566' STM_WHITE='0x00000005' STM_AI_SHAPE='split' STM_AI_ICON='tag' STM_AI_ICON_DIR='' STM_AI_CLAUDE='auto' STM_AI_CODEX='windows' STM_AI_GEMINI='off' STM_AI_GROK='auto' STM_AI_OPENROUTER='auto' STM_FORM='full'"
-  m="STM_AI_CW_CLAUDE='7.93' STM_AI_PAD_CLAUDE='12' STM_AI_CW_CODEX='6.10' STM_AI_PAD_CODEX='12' STM_AI_CW_GROK='7.93' STM_AI_PAD_GROK='12' STM_AI_CW_OPENROUTER='7.93' STM_AI_PAD_OPENROUTER='12'"
+  env="exec STM_GREEN='0x00000001' STM_YELLOW='0x00000002' STM_RED='0x00000003' STM_GREY='0xff445566' STM_WHITE='0x00000005' STM_AI_SHAPE='split' STM_AI_ICON='tag' STM_AI_ICON_DIR='' STM_AI_CLAUDE='auto' STM_AI_CODEX='windows' STM_AI_GEMINI='off' STM_AI_ANTIGRAVITY='auto' STM_AI_GROK='auto' STM_AI_OPENROUTER='auto' STM_FORM='full'"
+  m="STM_AI_CW_CLAUDE='7.93' STM_AI_PAD_CLAUDE='12' STM_AI_CW_CODEX='6.10' STM_AI_PAD_CODEX='12' STM_AI_CW_ANTIGRAVITY='7.93' STM_AI_PAD_ANTIGRAVITY='12' STM_AI_CW_GROK='7.93' STM_AI_PAD_GROK='12' STM_AI_CW_OPENROUTER='7.93' STM_AI_PAD_OPENROUTER='12'"
   assert_eq "$env $m STM_AI_ACTION='' NAME='stm.ai' SENDER='forced' '/p/ai.sh'
 $env $m STM_AI_ACTION='' NAME='stm.ai' SENDER='routine' '/p/ai.sh'
 $env $m STM_AI_ACTION='open' NAME='stm.ai' SENDER='mouse.clicked' '/p/ai.sh'" \
@@ -1301,12 +1351,12 @@ $env $m STM_AI_ACTION='open' NAME='stm.ai' SENDER='mouse.clicked' '/p/ai.sh'" \
     probe split right "gemini=off" ok "$1" |
       awk '$1 == "fire" { if (n++) print s; s = $2 " " $3 ":"; next } $1 == "set" && $3 ~ /^\{popup=/ { s = s " " $2 "=" $3 } END { print s }'
   }
-  others="stm.ai.claude={popup={drawing=false}} stm.ai.codex={popup={drawing=toggle}} stm.ai.grok={popup={drawing=false}} stm.ai.openrouter={popup={drawing=false}}"
+  others="stm.ai.claude={popup={drawing=false}} stm.ai.codex={popup={drawing=toggle}} stm.ai.antigravity={popup={drawing=false}} stm.ai.grok={popup={drawing=false}} stm.ai.openrouter={popup={drawing=false}}"
   out=$(popups "stm.ai.claude mouse.clicked,stm.ai.codex mouse.clicked,stm.ai.codex.icon mouse.clicked,stm.ai.claude mouse.clicked,stm.ai.codex mouse.exited.global")
-  assert_eq "stm.ai.claude mouse.clicked: stm.ai.claude={popup={drawing=toggle}} stm.ai.codex={popup={drawing=false}} stm.ai.grok={popup={drawing=false}} stm.ai.openrouter={popup={drawing=false}}
+  assert_eq "stm.ai.claude mouse.clicked: stm.ai.claude={popup={drawing=toggle}} stm.ai.codex={popup={drawing=false}} stm.ai.antigravity={popup={drawing=false}} stm.ai.grok={popup={drawing=false}} stm.ai.openrouter={popup={drawing=false}}
 stm.ai.codex mouse.clicked: $others
 stm.ai.codex.icon mouse.clicked: $others
-stm.ai.claude mouse.clicked: stm.ai.claude={popup={drawing=toggle}} stm.ai.codex={popup={drawing=false}} stm.ai.grok={popup={drawing=false}} stm.ai.openrouter={popup={drawing=false}}
+stm.ai.claude mouse.clicked: stm.ai.claude={popup={drawing=toggle}} stm.ai.codex={popup={drawing=false}} stm.ai.antigravity={popup={drawing=false}} stm.ai.grok={popup={drawing=false}} stm.ai.openrouter={popup={drawing=false}}
 stm.ai.codex mouse.exited.global: stm.ai.codex={popup={drawing=false}}" "$out" "B closes A, toggles B; off segment untouched"
   assert_not_contains "$out" "stm.ai.gemini"
   done_it

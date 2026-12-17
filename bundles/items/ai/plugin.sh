@@ -10,8 +10,8 @@
 #   STM_AI_ICON                  tag | image
 #   STM_AI_ICON_DIR              <config dir>/icons/ai (image: the user's own
 #                                <provider>.png files), or empty
-#   STM_AI_CLAUDE STM_AI_CODEX STM_AI_GEMINI STM_AI_GROK STM_AI_OPENROUTER
-#                                each provider's metric, auto or off
+#   STM_AI_CLAUDE STM_AI_CODEX STM_AI_GEMINI STM_AI_ANTIGRAVITY STM_AI_GROK
+#   STM_AI_OPENROUTER            each provider's metric, auto or off
 #   STM_AI_CW_<P> STM_AI_PAD_<P> each segment's label character width and
 #                                paddings (empty until the bar has told
 #                                item.lua its font)
@@ -52,12 +52,13 @@ US=$(printf '\037')
 # default (auto); a value outside the manifest values is off. Only claude
 # and codex have an accounts key; anything but split is merged.
 enabled=""
-for p in claude codex gemini grok openrouter; do
+for p in claude codex gemini antigravity grok openrouter; do
   a=""
   case $p in
     claude) v=${STM_AI_CLAUDE-auto} auto=worst a=${STM_AI_CLAUDE_ACCOUNTS:-} ;;
     codex) v=${STM_AI_CODEX-auto} auto=worst a=${STM_AI_CODEX_ACCOUNTS:-} ;;
     gemini) v=${STM_AI_GEMINI-auto} auto=worst ;;
+    antigravity) v=${STM_AI_ANTIGRAVITY-auto} auto=worst ;;
     grok) v=${STM_AI_GROK-auto} auto=billing ;;
     *) v=${STM_AI_OPENROUTER-auto} auto=balance ;;
   esac
@@ -66,7 +67,8 @@ for p in claude codex gemini grok openrouter; do
   case "$p:$v" in
     *:auto) enabled="$enabled $p:$auto:1:$sp" ;;
     claude:worst | claude:5h | claude:7d | claude:sonnet | claude:opus | claude:windows | claude:cost | \
-      codex:worst | codex:5h | codex:weekly | codex:windows | codex:cost | gemini:worst | grok:billing | \
+      codex:worst | codex:5h | codex:weekly | codex:windows | codex:cost | gemini:worst | \
+      antigravity:worst | grok:billing | \
       openrouter:balance | openrouter:quota)
       enabled="$enabled $p:$v:0:$sp"
       ;;
@@ -162,7 +164,7 @@ function run(argv) {
   ObjC.import("Foundation");
   var raw = $.NSString.stringWithContentsOfFileEncodingError(argv[0], $.NSUTF8StringEncoding, null);
   var doc = JSON.parse(ObjC.unwrap(raw));
-  var known = { claude: 1, codex: 1, gemini: 1, grok: 1, openrouter: 1, "ollama-cloud": 1 };
+  var known = { claude: 1, codex: 1, gemini: 1, antigravity: 1, grok: 1, openrouter: 1, "ollama-cloud": 1 };
   function obj(v) { return v !== null && typeof v === "object" && !Array.isArray(v); }
   function list(v) { return Array.isArray(v) ? v.slice(0, 32) : []; }
   function text(v) { return typeof v === "string" ? v.replace(/[^\x20-\x7e]/g, "") : ""; }
@@ -236,6 +238,11 @@ summarise() {
     }
     function band(p) { return p >= 80 ? "red" : p >= 50 ? "yellow" : "green" }
     function suffix(n, id) {
+      if (id == "antigravity") {
+        if (n ~ / 5h$/) return "5h"
+        if (n ~ / 7d$/) return "7d"
+        return ""
+      }
       if (id != "claude" && id != "codex") return ""
       if (n == "5h" || n == "primary") return "5h"
       if (n == "secondary") return id == "codex" ? "wk" : "7d"
@@ -289,9 +296,24 @@ summarise() {
       r = until(rs)
       return bar(num(p)) " " sprintf("%3d%%", num(p)) (r != "" ? "  ↻ " r : "")
     }
-    function wrow(id, n, k, s) {
+    function wrow(id, n, k, s, tail, front) {
       if (id == "codex" && n == "primary") return "5h"
       if (id == "codex" && n == "secondary") return "weekly"
+      if (id == "antigravity") {
+        s = n
+        gsub(/[^A-Za-z0-9 ._-]/, "", s)
+        gsub(/^ +| +$/, "", s)
+        if (s == "") return "window " k
+        # The period is the end of the name. A 16-character cut from the
+        # front would hide it, so a long name keeps " 5h" or " 7d".
+        if (length(s) > 16 && s ~ / (5h|7d)$/) {
+          tail = substr(s, length(s) - 2)
+          front = substr(s, 1, 13)
+          gsub(/ +$/, "", front)
+          s = front tail
+        }
+        return substr(s, 1, 16)
+      }
       s = clean(n)
       if (s != "") return s
       return (id == "gemini" ? "model " : "window ") k
@@ -427,8 +449,8 @@ summarise() {
     BEGIN {
       US = sprintf("%c", 31)
       split("▏ ▎ ▍ ▌ ▋ ▊ ▉", PART, " ")
-      norder = split("claude codex gemini grok openrouter ollama-cloud", ORDER, " ")
-      split("Claude Codex Gemini Grok OpenRouter", DISP, " ")
+      norder = split("claude codex gemini antigravity grok openrouter ollama-cloud", ORDER, " ")
+      split("Claude Codex Gemini Antigravity Grok OpenRouter", DISP, " ")
       for (k = 1; k <= norder; k++) { KNOWN[ORDER[k]] = k; DISPLAY[ORDER[k]] = DISP[k] }
       WORD["unauthenticated"] = "sign in"; WORD["notRunning"] = "not running"
       WORD["stale"] = "stale"; WORD["error"] = "error"
@@ -538,6 +560,7 @@ segment() {
     claude) cw=${STM_AI_CW_CLAUDE:-} pad=${STM_AI_PAD_CLAUDE:-} ;;
     codex) cw=${STM_AI_CW_CODEX:-} pad=${STM_AI_PAD_CODEX:-} ;;
     gemini) cw=${STM_AI_CW_GEMINI:-} pad=${STM_AI_PAD_GEMINI:-} ;;
+    antigravity) cw=${STM_AI_CW_ANTIGRAVITY:-} pad=${STM_AI_PAD_ANTIGRAVITY:-} ;;
     grok) cw=${STM_AI_CW_GROK:-} pad=${STM_AI_PAD_GROK:-} ;;
     *) cw=${STM_AI_CW_OPENROUTER:-} pad=${STM_AI_PAD_OPENROUTER:-} ;;
   esac
@@ -554,6 +577,7 @@ segment() {
     claude) tag=CL ;;
     codex) tag=CX ;;
     gemini) tag=GE ;;
+    antigravity) tag=AG ;;
     grok) tag=GK ;;
     *) tag=OR ;;
   esac
@@ -673,13 +697,14 @@ app_ids() {
   case $1 in
     claude) ids=com.anthropic.claudefordesktop ;;
     codex) ids="com.openai.codex com.openai.chat" ;;
+    antigravity) ids=com.google.antigravity ;;
     *) ids="" ;;
   esac
 }
 
 # icon_ok <p> <answer> — a cached answer this plugin could have written.
 icon_ok() {
-  case $1 in claude | codex | gemini | grok | openrouter) ;; *) return 1 ;; esac
+  case $1 in claude | codex | gemini | antigravity | grok | openrouter) ;; *) return 1 ;; esac
   case $2 in
     file | none) return 0 ;;
     app.*)
