@@ -583,7 +583,7 @@ inside the `stm` release (`bundles/items/`) and are never downloaded:
 
 | Item | Shows | Position |
 | --- | --- | --- |
-| `ai` | how much of your AI providers' quota is used: one segment each for Claude, Codex, Gemini, Grok and OpenRouter, coloured by use, each with its own popup. Needs [Agents Usage Bar](https://github.com/noomz/agents_usage_bar) | `right` |
+| `ai` | how much of your AI providers' quota is used: one segment each for Claude, Codex, Gemini, Antigravity, Grok and OpenRouter, coloured by use, each with its own popup. Needs [Agents Usage Bar](https://github.com/noomz/agents_usage_bar) | `right` |
 | `battery` | battery level, coloured by level; a bolt on power | `right` |
 | `clock` | the time | `right` |
 | `compact` | compact mode: fits the other items beside the notch. It shrinks them and a `»` lists the ones it hides, keeps them whole and `‹` `›` pages through them, or shows one group per display with a pill per group to choose | `right` (fixed) |
