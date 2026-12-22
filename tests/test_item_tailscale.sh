@@ -108,14 +108,14 @@ run_state() {
 sb_has() {
   local a
   for a in "$@"; do
-    printf '%s\n' "$SB" | grep -Fxq -- "$a" || _note_fail "sketchybar missing arg: $a" "argv:" "$SB"
+    grep -Fxq -- "$a" <<<"$SB" || _note_fail "sketchybar missing arg: $a" "argv:" "$SB"
   done
 }
 
 sb_lacks() {
   local a
   for a in "$@"; do
-    printf '%s\n' "$SB" | grep -Fxq -- "$a" && _note_fail "sketchybar got unexpected arg: $a" "argv:" "$SB"
+    grep -Fxq -- "$a" <<<"$SB" && _note_fail "sketchybar got unexpected arg: $a" "argv:" "$SB"
   done
   return 0
 }
@@ -246,7 +246,7 @@ for P in $PARSERS; do
   it "[$P] empty green palette colour: rows drawn without icon.color (V14, V26)"
   run_state "$P" self-sparse STM_GREEN=
   sb_has stm.tailscale.row.self 'label=(this device)' 'label=laptop  100.64.0.2'
-  printf '%s\n' "$SB" | grep -q '^icon\.color=$' && _note_fail "empty icon.color passed" "argv:" "$SB"
+  grep -q '^icon\.color=$' <<<"$SB" && _note_fail "empty icon.color passed" "argv:" "$SB"
   sb_lacks icon.color=$GREEN
   done_it
 
