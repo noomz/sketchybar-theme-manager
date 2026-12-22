@@ -746,7 +746,7 @@ layout_is_int() {
 apply_alpha() {
   local records="$1" key val out
   [ -n "$RESOLVED_CONFIG" ] || { printf '%s\n' "$records"; return 0; }
-  stm_config_pairs "$RESOLVED_CONFIG" alpha | grep -q . || {
+  [ -n "$(stm_config_pairs "$RESOLVED_CONFIG" alpha)" ] || {
     printf '%s\n' "$records"
     return 0
   }
@@ -841,7 +841,7 @@ layout_config_validate() {
 apply_layout_config() {
   local records="$1" key val out
   [ -n "$RESOLVED_CONFIG" ] || { printf '%s\n' "$records"; return 0; }
-  stm_config_pairs "$RESOLVED_CONFIG" layout | grep -q . || {
+  [ -n "$(stm_config_pairs "$RESOLVED_CONFIG" layout)" ] || {
     printf '%s\n' "$records"
     return 0
   }
@@ -871,7 +871,7 @@ EOF
 apply_item_defaults() {
   local records="$1" key val out
   [ -n "$RESOLVED_CONFIG" ] || { printf '%s\n' "$records"; return 0; }
-  stm_config_pairs "$RESOLVED_CONFIG" item_defaults | grep -q . || {
+  [ -n "$(stm_config_pairs "$RESOLVED_CONFIG" item_defaults)" ] || {
     printf '%s\n' "$records"
     return 0
   }
@@ -2088,11 +2088,12 @@ lint_check_lua_hex() {
 # lint_check_shell_assigns <file> — assignment lines introduce no [;&|`] or $().
 lint_check_shell_assigns() {
   local file="$1"
-  if grep -E '^[[:space:]]*(export[[:space:]]+)?[A-Za-z_][A-Za-z0-9_]*=' "$file" |
-    grep -qE '[;&|`]|\$\('; then
-    return 1
-  fi
-  return 0
+  local hits
+  # Read to the end: `grep -q` stops at the first hit, and under pipefail the
+  # writer's SIGPIPE then reads as "no hit".
+  hits=$(grep -E '^[[:space:]]*(export[[:space:]]+)?[A-Za-z_][A-Za-z0-9_]*=' "$file" |
+    grep -E '[;&|`]|\$\(' || true)
+  [ -z "$hits" ]
 }
 
 # lint_check_layout_lua <file> — overlay assignments must stay data-only.
@@ -5595,13 +5596,13 @@ menubar_settle() {
 # menubar_finish — persist the outcome, or drop the state once stm owns
 # nothing and records no conflict.
 menubar_finish() {
-  if ! printf '%s\n' "$MB_STATE" | grep -q '\.owner=\(applied\|uncertain\|conflict\)$'; then
+  if ! grep -q '\.owner=\(applied\|uncertain\|conflict\)$' <<<"$MB_STATE"; then
     menubar_state_forget
     return 0
   fi
-  if printf '%s\n' "$MB_STATE" | grep -q '\.owner=uncertain$'; then
+  if grep -q '\.owner=uncertain$' <<<"$MB_STATE"; then
     menubar_state_set phase recovery-required
-  elif printf '%s\n' "$MB_STATE" | grep -q '\.owner=conflict$'; then
+  elif grep -q '\.owner=conflict$' <<<"$MB_STATE"; then
     menubar_state_set phase conflict
   else
     menubar_state_set phase active
@@ -5797,7 +5798,7 @@ cmd_menubar() {
     menubar_plan_print "$actions"
     return 0
   fi
-  if ! printf '%s\n' "$actions" | grep -q '^\(restore\|release\|set\|offset\|conflict\)'; then
+  if ! grep -q '^\(restore\|release\|set\|offset\|conflict\)' <<<"$actions"; then
     menubar_plan_print "$actions"
     return 0
   fi
@@ -6452,15 +6453,15 @@ $tmpdir"
   sort -u "$provided" "$defaults" >"$covered"
 
   # [mapping] entries: every right-hand side must resolve, or apply will fail.
-  if [ -n "$RESOLVED_CONFIG" ] && stm_config_pairs "$RESOLVED_CONFIG" mapping | grep -q .; then
+  if [ -n "$RESOLVED_CONFIG" ] && [ -n "$(stm_config_pairs "$RESOLVED_CONFIG" mapping)" ]; then
     printf '\nMapping\n'
     while IFS=$'\t' read -r mk mv; do
       [ -n "$mk" ] || continue
       case "$mv" in
         "0x"* | "#"*) printf '  %-24s -> %s (literal)\n' "$mk" "$mv" ;;
         *)
-          if printf '%s\n' "$records" |
-            awk -F'\t' -v k="$mv" '($1=="color" || $1=="extra") && $2==k' | grep -q .; then
+          if [ -n "$(printf '%s\n' "$records" |
+            awk -F'\t' -v k="$mv" '($1=="color" || $1=="extra") && $2==k')" ]; then
             printf '  %-24s -> %s\n' "$mk" "$mv"
           else
             printf '  %-24s -> %s  UNRESOLVED\n' "$mk" "$mv"
@@ -6573,7 +6574,7 @@ doctor_items() {
       [ -f "$f" ] || continue
       base=${f##*/}
       base=${base%.*}
-      printf '%s\n' "$names" | grep -qxF -- "$base" && continue
+      grep -qxF -- "$base" <<<"$names" && continue
       strays="$strays$p/${f##*/}
 "
     done
@@ -6656,7 +6657,7 @@ doctor_items() {
     rc=1
   fi
 
-  if printf '%s\n' "$names" | grep -qx tailscale; then
+  if grep -qx tailscale <<<"$names"; then
     cli=$(stm_tailscale_cli)
     printf '  %-16s %s\n' "tailscale CLI" "${cli:-not found (the item shows \"not installed\")}"
   fi
@@ -6699,7 +6700,7 @@ EOF
     for x in $(printf '%s' "$m" | tr ',' ' '); do
       nm=$((nm + 1))
       [ -n "$root" ] && [ -d "$root/$x" ] || continue
-      printf '%s\n' "$names" | grep -qxF -- "$x" && continue
+      grep -qxF -- "$x" <<<"$names" && continue
       printf '  %-16s %s: "%s" is a bundled item that is not installed (stm install item:%s)\n' note "$n" "$x" "$x"
     done
   done <<EOF
@@ -7433,7 +7434,7 @@ import_read_pairs() {
 import_missing_required() {
   local uniq="$1" missing="" k
   for k in $STM_REQUIRED_KEYS; do
-    if ! awk -F'\t' -v k="$k" '$1==k' "$uniq" | grep -q .; then
+    if [ -z "$(awk -F'\t' -v k="$k" '$1==k' "$uniq")" ]; then
       missing="$missing $k"
     fi
   done
