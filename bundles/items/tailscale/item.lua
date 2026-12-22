@@ -120,9 +120,16 @@ return function(sbar, opts, colors)
   for _, ev in ipairs(opts.events or {}) do
     events[#events + 1] = ev
   end
-  item:subscribe(events, run)
   item:subscribe("mouse.exited.global", function()
     item:set({ popup = { drawing = false } })
+  end)
+
+  -- Hidden, the item skips its plugin run: nobody sees the value, and it runs
+  -- as soon as it shows again.
+  item:subscribe(events, function(e)
+    if form ~= "hidden" or (e and e.SENDER) == "forced" then
+      run(e)
+    end
   end)
 
   sbar.add("event", "stm_compact")

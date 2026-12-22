@@ -126,7 +126,7 @@ assert_status 0
 assert_files_equal "$PLUGIN" "$D/plugins/stm/mem.sh"
 assert_eq "-rwxr-xr-x" "$(stat -f %Sp "$D/plugins/stm/mem.sh")" "plugin mode"
 loader=$(cat "$D/items_generated.lua")
-for opt in '["shape"] = "split"' 'update_freq = 5,' 'events = { "system_woke" },' 'position = "right"'; do
+for opt in '["shape"] = "split"' 'update_freq = 5,' 'events = { },' 'position = "right"'; do
   assert_contains "$loader" "$opt"
 done
 done_it
@@ -232,7 +232,7 @@ $run SENDER='routine' '/p/mem.sh'" "$(printf '%s\n' "$out" | grep -E '^(query|ex
   done_it
   it "item.lua compact forms: short drops the label (the graph keeps its width), hidden draws nothing, bad | missing = full (I.form, T63)"
   forms_of() {
-    PROBE_FORMS="$2" PROBE_KEY=STM_FORM_MEM "$LUA_BIN" "$SANDBOX/lua/probe.lua" "$1" right ok "$BUNDLE/item.lua" 2>&1 | sed -n '/^form /,$p'
+    PROBE_FORMS="$2" PROBE_KEY=STM_FORM_MEM "$LUA_BIN" "$SANDBOX/lua/probe.lua" "$1" right ok "$BUNDLE/item.lua" 2>&1 | sed -n -e '/^exec /d' -e '/^form /,$p'
   }
   assert_eq "form short
 set stm.mem {drawing=true label={drawing=false}}

@@ -22,6 +22,10 @@ return function(sbar, opts, colors)
     return type(c) == "number" and string.format("0x%08x", c) or ""
   end
 
+  -- Every config load starts the items over, full; plugin.sh keeps its state
+  -- in a file that outlives the load. The id tells it a new load from an old.
+  local load_id = string.format("%d-%s", os.time(), tostring({}):lower():match("0x(%x+)") or "0")
+
   local env = "STM_COMPACT_UNITS=" .. quote(table.concat(opts.compact_units or {}, ","))
   if mode == "groups" then
     -- <group>:<item>,<item> per group, from the generator (validated names).
@@ -33,9 +37,22 @@ return function(sbar, opts, colors)
     env = "STM_WHITE=" .. quote(hex(colors.white)) .. " STM_GREY=" .. quote(hex(colors.grey)) .. " " .. env
   end
   local plugin = quote(opts.plugin_dir .. "/compact.sh")
+  -- The echo is for SbarLua, which can drop the callback of a run that prints
+  -- nothing.
+  local function command(sender, action)
+    return table.concat({
+      "STM_CMP_LOAD=" .. quote(load_id), "STM_CMP_MODE=" .. quote(mode), "STM_CMP_ACTION=" .. quote(action),
+      env, "NAME=" .. quote(opts.name), "SENDER=" .. quote(sender), plugin,
+    }, " ") .. "; echo done"
+  end
 
   sbar.add("event", "stm_compact")
   sbar.add("event", "stm_expand")
+
+  -- A bar that is still loading may not answer the first runs, and they then
+  -- send nothing. So the item starts at 2 s, and the first answered run sets
+  -- the rate. With nothing to fit or to group no run ever would.
+  local work = #(opts.compact_units or {}) > 0 or (mode == "groups" and #(opts.groups or {}) > 0)
 
   -- Hidden until an item is hidden; plugin.sh shows it. A hidden item gets no
   -- events unless it asks for them (SketchyBar's default is when_shown).
@@ -43,7 +60,7 @@ return function(sbar, opts, colors)
     position = "right",
     drawing = false,
     updates = true,
-    update_freq = opts.update_freq,
+    update_freq = work and 2 or opts.update_freq,
     icon = { string = "»", color = colors.white },
     label = { drawing = false },
     background = { drawing = true, color = colors.bg1 },
@@ -67,10 +84,43 @@ return function(sbar, opts, colors)
     })
   end
 
+  -- One plugin run at a time: every run reads and writes the one state file.
+  -- Clicks wait in order, each its own run (the all pill is a toggle). Waiting
+  -- updates become one, since a run reads the bar as it is by then; a forced
+  -- one sends more, so it wins. A run that has not ended after RUN_LIMIT
+  -- seconds stops holding the rest.
+  local RUN_LIMIT = 15
+  local rank = { forced = 2, stm_expand = 1 }
+  local clicks, update = {}, nil
+  local current, started
+  local function start()
+    local nxt = table.remove(clicks, 1)
+    if not nxt then
+      nxt, update = update, nil
+    end
+    if not nxt then
+      return
+    end
+    local this = {}
+    current, started = this, os.time()
+    sbar.exec(command(nxt.sender, nxt.action), function()
+      if current == this then
+        current = nil
+        start()
+      end
+    end)
+  end
+
   local function run(e, action)
     local sender = (e and e.SENDER) or "forced"
-    sbar.exec(string.format("STM_CMP_MODE=%s STM_CMP_ACTION=%s %s NAME=%s SENDER=%s %s",
-      quote(mode), quote(action or ""), env, quote(opts.name), quote(sender), plugin))
+    if action then
+      clicks[#clicks + 1] = { sender = sender, action = action }
+    elseif not update or (rank[sender] or 0) > (rank[update.sender] or 0) then
+      update = { sender = sender, action = "" }
+    end
+    if not current or math.abs(os.time() - started) > RUN_LIMIT then
+      start()
+    end
   end
 
   -- page mode (#31): ‹ › slide the window of items the bar shows, one item a

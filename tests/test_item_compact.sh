@@ -138,7 +138,7 @@ sets() { printf '%s\n' "$SB" | grep -c -E '^--(set|trigger)$'; }
 it "lint, manifest: position right, display + wake events, mode shrink|page|groups, grey (I.cmp, I.pg, I.grp, V4)"
 STM_ROOT="$REPO_ROOT" run_stm --porcelain lint item:compact
 assert_status 0
-assert_eq 'version = "0.5.0"' "$(grep '^version' "$BUNDLE/item.toml")"
+assert_eq 'version = "0.6.0"' "$(grep '^version' "$BUNDLE/item.toml")"
 assert_eq 'default_position = "right"' "$(grep '^default_position' "$BUNDLE/item.toml")"
 assert_eq 'events = ["display_change", "system_woke"]' "$(grep '^events' "$BUNDLE/item.toml")"
 assert_eq 'update_freq = 30' "$(grep '^update_freq' "$BUNDLE/item.toml")"
@@ -1046,9 +1046,9 @@ done_it
 
 GRP="work:stm.a,stm.b;media:stm.c"
 BG1=0xff1e1e2e
-# The pill chain goes after the last bar item that is not compact's own or a
-# popup row (vpn in gbar), the all pill last: the left end of the right items.
-MOVE_GROUPS=$(printf '%s\n' --move stm.compact.work.1 after vpn --move stm.compact.media.1 after stm.compact.work.1 --move stm.compact.toggle after stm.compact.media.1 --)
+# The pill chain starts before the first bar item that is not compact's own or
+# a popup row (logo in gbar), the all pill last: the right end of the bar.
+MOVE_GROUPS=$(printf '%s\n' --move stm.compact.work.1 before logo --move stm.compact.media.1 after stm.compact.work.1 --move stm.compact.toggle after stm.compact.media.1 --)
 # gbar — the bar for the groups scenes: a pill and a popup row after vpn, as
 # the live bar has them once the pills moved.
 gbar() { bar logo stm.a stm.b stm.c stm.compact vpn stm.compact.work.1 stm.compact.toggle stm.a.row.0 >"$FIX/bar"; }
@@ -1108,8 +1108,6 @@ assert_contains "$QUERIES" "query --query bar"
 done_it
 
 it "groups: the same scene twice sends no trigger and no set, so a member's own updates decide nothing"
-ugroups
-assert_eq "$(printf '%s\n' --set stm.compact update_freq=30)" "$(printf '%s\n' "$SB" | grep -A 2 '^--set$')" "the last bar item held: back to 30 s, nothing else"
 ugroups
 assert_eq "" "$(triggers)"
 assert_eq 0 "$(sets)"
@@ -1212,9 +1210,9 @@ assert_eq "query --query displays
 query --query stm.compact
 query --query bar" "$QUERIES"
 assert_eq 0 "$(printf '%s\n' "$SB" | grep -c -E '^--trigger$')" "no trigger: the masks are the message"
-assert_contains "$SB" "$(printf '%s\n' --set stm.compact update_freq=2)" "a new last bar item: 2 s until it holds"
-assert_eq "freq 2
-tail vpn
+assert_contains "$SB" "$(printf '%s\n' --set stm.compact update_freq=30)" "nothing to wait for: the first bar item is the anchor"
+assert_eq "freq 30
+head logo
 tog 0
 hid -
 disp 1
@@ -1230,8 +1228,6 @@ pill 1 media 0" "$(cat "$ST")"
 done_it
 
 it "groups: the same scene twice sends the pill moves and nothing else, which stacks the bar again (V72, B27)"
-groups
-assert_contains "$SB" "$(printf '%s\n' --set stm.compact update_freq=30)" "the last bar item held"
 groups
 assert_eq "$MOVE_GROUPS" "$SB"
 assert_eq "query --query displays
@@ -1355,7 +1351,7 @@ done_it
 
 it "groups: the chevron and a faster rate are reset once (I.grp, #35)"
 gbar
-gstate "freq 2" "hid c" "tail vpn"
+gstate "freq 2" "hid c" "head logo"
 groups
 assert_contains "$SB" "$(printf '%s\n' --set stm.compact drawing=off popup.drawing=off update_freq=30)"
 assert_contains "$(cat "$ST")" "freq 30"
@@ -1397,7 +1393,7 @@ assert_contains "$SB" "$(printf '%s\n' --set stm.c display=1 drawing=on)"
 assert_contains "$SB" "$(gpill 1 work grey)"
 assert_contains "$SB" "$(gpill 1 media grey)"
 assert_contains "$SB" "$(printf '%s\n' --set stm.compact.toggle drawing=on label=all "label.color=$WHITE" background.drawing=on "background.color=$BG1")"
-assert_contains "$SB" "$MOVE_GROUPS" "a click run anchors on the cached last bar item"
+assert_contains "$SB" "$MOVE_GROUPS" "a click run anchors on the cached first bar item"
 assert_contains "$(cat "$ST")" "ungrouped 1"
 assert_contains "$(cat "$ST")" "group 1 work"
 assert_contains "$(cat "$ST")" "mask stm.c 1"
@@ -1442,25 +1438,122 @@ done_it
 it "groups: the pills never anchor on an item of compact or a popup row, so nothing is moved onto itself (I.grp)"
 fresh
 displays "1 0 1728 1117" >"$FIX/displays"
-bar logo stm.compact stm.compact.work.1 stm.compact.media.1 stm.compact.toggle stm.compact.row.0 stm.x.row.1 >"$FIX/bar"
+bar stm.compact.work.1 stm.compact.media.1 stm.compact.toggle stm.compact.row.0 stm.x.row.1 logo stm.compact vpn >"$FIX/bar"
 groups
-assert_contains "$SB" "$(printf '%s\n' --move stm.compact.work.1 after logo)"
+assert_contains "$SB" "$(printf '%s\n' --move stm.compact.work.1 before logo)"
 assert_eq "" "$(printf '%s\n' "$SB" | awk '$0 == "--move" { n = 1; next } n == 1 { a = $0; n = 2; next } n == 2 { n = 3; next } n == 3 { if ($0 == a) print a; n = 0 }')" "no --move X after X"
 bar stm.compact stm.compact.work.1 stm.compact.toggle >"$FIX/bar"
 fresh
 groups
 assert_contains "$SB" "$(printf '%s\n' --move stm.compact.work.1 after stm.compact)" "no foreign item: after compact itself"
-assert_not_contains "$(cat "$ST")" "tail "
+assert_not_contains "$(cat "$ST")" "head "
 done_it
 
-it "groups: a cached last bar item that names compact or is not a name is never used (I.grp)"
-for bad in "tail stm.compact.work.1" "tail stm.compact" "tail --bar" "tail a;b"; do
+it "groups: a cached first bar item that names compact or is not a name is never used (I.grp)"
+for bad in "head stm.compact.work.1" "head stm.compact" "head --bar" "head a;b" "tail vpn"; do
   gstate "freq 30" "hid -" "disp 1" "group 1 work" "$bad"
   groups STM_CMP_ACTION=toggle SENDER=mouse.clicked
   assert_contains "$SB" "$(printf '%s\n' --move stm.compact.work.1 after stm.compact)" "[$bad]"
   assert_not_contains "$SB" "--bar" "[$bad]"
   assert_not_contains "$SB" "a;b" "[$bad]"
 done
+fresh
+done_it
+
+it "groups: items added after compact never move the pills: the anchor is the first bar item (V104)"
+fresh
+displays "1 0 1728 1117" >"$FIX/displays"
+gbar
+groups
+bar stm.compact.work.1 stm.compact.media.1 stm.compact.toggle logo stm.a stm.b stm.c stm.compact vpn stm.late >"$FIX/bar"
+groups
+assert_eq "$MOVE_GROUPS" "$SB"
+done_it
+
+# A config load starts every item over: full, on every display. The state file
+# outlives it, so each load has an id and the first run that sees a new one
+# sends everything (V106, B38).
+it "groups: the first run after a config load sends everything, whatever its sender (V106, B38)"
+ubar "1 0 1728 1117"
+ugroups STM_CMP_LOAD=100-a SENDER=forced
+ugroups STM_CMP_LOAD=100-a
+ugroups STM_CMP_LOAD=100-a
+assert_eq "" "$(triggers)" "same load, healed: nothing"
+assert_eq 0 "$(sets)"
+assert_contains "$(cat "$ST")" "load 100-a"
+ugroups STM_CMP_LOAD=200-b
+assert_eq "$(trigger_of full full hidden)" "$(triggers)" "a routine run of a new load"
+assert_contains "$SB" "$(printf '%s\n' --set stm.a display=1)"
+assert_contains "$SB" "$(gpill 1 work white)"
+assert_contains "$SB" "$(printf '%s\n' --set stm.compact update_freq=2)"
+assert_contains "$(cat "$ST")" "load 200-b"
+done_it
+
+it "groups: everything goes once more on the next full run, so a lost first send heals (V106, B38)"
+ugroups STM_CMP_LOAD=200-b
+assert_eq "$(trigger_of full full hidden)" "$(triggers)"
+assert_contains "$SB" "$(printf '%s\n' --set stm.compact update_freq=30)"
+assert_not_contains "$(cat "$ST")" "heal"
+ugroups STM_CMP_LOAD=200-b
+assert_eq "" "$(triggers)"
+assert_eq 0 "$(sets)"
+done_it
+
+it "groups: a click between the two keeps the second send owed (V106)"
+ubar "1 0 1728 1117"
+ugroups STM_CMP_LOAD=300-c SENDER=forced
+gclick 1 media STM_COMPACT_UNITS="$UNITS" STM_CMP_LOAD=300-c
+assert_eq "" "$QUERIES"
+assert_contains "$(cat "$ST")" "heal 1"
+assert_contains "$(cat "$ST")" "freq 2"
+ugroups STM_CMP_LOAD=300-c
+assert_eq "$(trigger_of hidden hidden full)" "$(triggers)"
+assert_not_contains "$(cat "$ST")" "heal"
+done_it
+
+it "groups: a click as the first run of a load is a full run with the click applied (V106)"
+ugroups STM_CMP_LOAD=300-c
+gclick 1 work STM_COMPACT_UNITS="$UNITS" STM_CMP_LOAD=400-d
+assert_contains "$QUERIES" "query --query bar"
+assert_eq "$(trigger_of full full hidden)" "$(triggers)"
+assert_contains "$(cat "$ST")" "group 1 work"
+groups STM_COMPACT_UNITS="$UNITS" STM_CMP_LOAD=500-e STM_CMP_ACTION=toggle SENDER=mouse.clicked
+assert_eq "$(trigger_of full full full)" "$(triggers)" "every form is sent, also when none is hidden"
+assert_contains "$(cat "$ST")" "ungrouped 1"
+done_it
+
+it "groups: a bar that does not answer leaves the load unseen, so the next run still sends everything (V106)"
+ubar "1 0 1728 1117"
+ugroups STM_CMP_LOAD=100-a
+rm -f "$FIX/displays"
+ugroups STM_CMP_LOAD=600-f
+assert_eq "" "$SB"
+assert_contains "$(cat "$ST")" "load 100-a"
+displays "1 0 1728 1117" >"$FIX/displays"
+ugroups STM_CMP_LOAD=600-f
+assert_eq "$(trigger_of full full hidden)" "$(triggers)"
+done_it
+
+it "a load id that is not one is ignored: no row, no forced run (V106)"
+for bad in "" "x;y" "100 a" "$(printf '%070d' 1)"; do
+  ubar "1 0 1728 1117"
+  ugroups STM_CMP_LOAD="$bad"
+  ugroups STM_CMP_LOAD="$bad"
+  assert_eq "" "$(triggers)" "[$bad]"
+  assert_not_contains "$(cat "$ST")" "load" "[$bad]"
+done
+done_it
+
+it "shrink: the first run after a config load sends the forms again (V106)"
+fresh
+scene 300 200 30 250 100
+run_plugin STM_CMP_LOAD=100-a
+run_plugin STM_CMP_LOAD=100-a
+run_plugin STM_CMP_LOAD=100-a
+assert_eq "" "$(triggers)" "settled"
+run_plugin STM_CMP_LOAD=200-b
+assert_contains "$(triggers)" "stm_compact"
+assert_contains "$(cat "$ST")" "load 200-b"
 fresh
 done_it
 
@@ -1475,7 +1568,7 @@ done_it
 LUA_BIN=$(command -v lua 2>/dev/null || true)
 if [ -n "$LUA_BIN" ]; then
   cat >"$SANDBOX/probe.lua" <<'EOF'
-local item_lua, mode = ...
+local item_lua, mode, hold = ...
 local function dump(v)
   if type(v) ~= "table" then return tostring(v) end
   local keys = {}
@@ -1500,11 +1593,41 @@ function sbar.add(kind, n, props)
     set = function(_, p) print("set " .. n .. " " .. dump(p)) end,
   }
 end
-function sbar.exec(cmd) print("exec " .. cmd) end
+-- The load id differs every time: print it as LOAD. A run ends at once, or
+-- with `hold` when finish() is called.
+local loads, held = {}, {}
+function sbar.exec(cmd, cb)
+  local id = cmd:match("STM_CMP_LOAD='([^']*)'")
+  loads[id or "none"] = true
+  print("exec " .. cmd:gsub("STM_CMP_LOAD='[0-9]+%-[0-9a-f]+'", "STM_CMP_LOAD=LOAD"))
+  if hold then held[#held + 1] = cb else cb("done\n") end
+end
+local function finish(i) table.remove(held, i or 1)("done\n") end
 dofile(item_lua)(sbar, { name = "stm.compact", position = "left", update_freq = 30, plugin_dir = "/p/plugins/stm",
   events = { "display_change", "system_woke" }, compact_units = { "ai:normal:full short icon", "clock:pin:full short" },
   groups = { "work:stm.cpu,stm.mem", "media:spotify" },
   options = { mode = mode } }, { white = 1, grey = 5, bg1 = 2, popup_bg = 3, popup_border = 4 })
+if hold then
+  local real, now = os.time, os.time()
+  os.time = function() return now end
+  handlers["routine"]({ SENDER = "routine" })
+  handlers["forced"]({ SENDER = "forced" })
+  handlers["routine"]({ SENDER = "routine" })
+  clicks["stm.compact.toggle"]({ SENDER = "mouse.clicked" })
+  clicks["stm.compact.work.1"]({ SENDER = "mouse.clicked" })
+  for i = 1, 4 do print("finish " .. i) finish() end
+  print("idle " .. #held)
+  handlers["routine"]({ SENDER = "routine" })
+  clicks["stm.compact.toggle"]({ SENDER = "mouse.clicked" })
+  print("lost")
+  now = now + 60
+  handlers["routine"]({ SENDER = "routine" })
+  print("late")
+  finish(1)
+  print("in flight " .. #held)
+  os.time = real
+  return
+end
 handlers["mouse.exited.global"]({})
 handlers["display_change"]({ SENDER = "display_change" })
 if handlers["stm_expand"] then
@@ -1518,13 +1641,13 @@ EOF
   it "item.lua: event, chevron pinned right + hidden + updates, 16 rows, units to the plugin (I.cmp, V42, V63, V65)"
   out=$("$LUA_BIN" "$SANDBOX/probe.lua" "$BUNDLE/item.lua" shrink 2>&1)
   assert_contains "$out" "add event stm_compact"
-  assert_contains "$out" "add item stm.compact {background={color=2 drawing=true} click_script=sketchybar --set 'stm.compact' popup.drawing=toggle drawing=false icon={color=1 string=»} label={drawing=false} popup={align=right background={border_color=4 border_width=1 color=3 corner_radius=6}} position=right update_freq=30 updates=true}"
+  assert_contains "$out" "add item stm.compact {background={color=2 drawing=true} click_script=sketchybar --set 'stm.compact' popup.drawing=toggle drawing=false icon={color=1 string=»} label={drawing=false} popup={align=right background={border_color=4 border_width=1 color=3 corner_radius=6}} position=right update_freq=2 updates=true}" "2 s until a run got an answer from the bar (V106)"
   assert_contains "$out" "add item stm.compact.row.0 {drawing=false icon={drawing=false} label={color=1 string=} position=popup.stm.compact}"
   assert_contains "$out" "add item stm.compact.row.15 "
   assert_not_contains "$out" "stm.compact.row.16"
   assert_contains "$out" "subscribe routine forced display_change system_woke"
   assert_contains "$out" "set stm.compact {popup={drawing=false}}"
-  assert_contains "$out" "exec STM_CMP_MODE='shrink' STM_CMP_ACTION='' STM_COMPACT_UNITS='ai:normal:full short icon,clock:pin:full short' NAME='stm.compact' SENDER='forced' '/p/plugins/stm/compact.sh'"
+  assert_contains "$out" "exec STM_CMP_LOAD=LOAD STM_CMP_MODE='shrink' STM_CMP_ACTION='' STM_COMPACT_UNITS='ai:normal:full short icon,clock:pin:full short' NAME='stm.compact' SENDER='forced' '/p/plugins/stm/compact.sh'; echo done"
   assert_contains "$out" "SENDER='display_change'"
   done_it
 
@@ -1539,7 +1662,7 @@ assert_contains "$gout" "STM_CMP_MODE='groups'"
 assert_contains "$gout" "STM_COMPACT_GROUPS='work:stm.cpu,stm.mem;media:spotify'"
 assert_contains "$gout" "STM_WHITE='0x00000001' STM_GREY='0x00000005'" "pill colours come from the palette"
 assert_contains "$gout" "STM_BG1='0x00000002'" "active pill background comes from the palette"
-assert_eq "exec STM_CMP_MODE='groups' STM_CMP_ACTION='select:work:3' STM_WHITE='0x00000001' STM_GREY='0x00000005' STM_COMPACT_UNITS='ai:normal:full short icon,clock:pin:full short' STM_COMPACT_GROUPS='work:stm.cpu,stm.mem;media:spotify' STM_BG1='0x00000002' NAME='stm.compact' SENDER='mouse.clicked' '/p/plugins/stm/compact.sh'" "$(printf '%s\n' "$gout" | grep "STM_CMP_ACTION='select:work:3'")"
+assert_eq "exec STM_CMP_LOAD=LOAD STM_CMP_MODE='groups' STM_CMP_ACTION='select:work:3' STM_WHITE='0x00000001' STM_GREY='0x00000005' STM_COMPACT_UNITS='ai:normal:full short icon,clock:pin:full short' STM_COMPACT_GROUPS='work:stm.cpu,stm.mem;media:spotify' STM_BG1='0x00000002' NAME='stm.compact' SENDER='mouse.clicked' '/p/plugins/stm/compact.sh'; echo done" "$(printf '%s\n' "$gout" | grep "STM_CMP_ACTION='select:work:3'")"
 assert_contains "$gout" "STM_CMP_ACTION='select:media:1'" "a pill click names its group and its display slot"
 assert_eq 3 "$(printf '%s\n' "$gout" | grep -c "SENDER='mouse.clicked'")" "only the two clicked pills and the all pill ran"
 assert_contains "$gout" "STM_CMP_ACTION='toggle'" "the all pill click"
@@ -1547,6 +1670,31 @@ assert_contains "$gout" "add item stm.compact.toggle {background={drawing=false}
 assert_eq 1 "$(printf '%s\n' "$gout" | grep -c '^add item stm\.compact\.toggle')"
 assert_not_contains "$out" "stm.compact.toggle" "shrink adds no all pill"
 done_it
+
+  it "item.lua: with nothing to fit or to group the plugin sends no rate, so the item starts at its own (V106)"
+  sed -e 's/compact_units = {[^}]*}/compact_units = {}/' "$SANDBOX/probe.lua" >"$SANDBOX/probe-none.lua"
+  assert_contains "$("$LUA_BIN" "$SANDBOX/probe-none.lua" "$BUNDLE/item.lua" shrink 2>&1)" "position=right update_freq=30 updates=true}"
+  assert_contains "$("$LUA_BIN" "$SANDBOX/probe-none.lua" "$BUNDLE/item.lua" groups 2>&1)" "position=right update_freq=2 updates=true}"
+  done_it
+
+  it "item.lua: one plugin run at a time; clicks keep their order, waiting updates become one, forced wins (V107)"
+  hout=$("$LUA_BIN" "$SANDBOX/probe.lua" "$BUNDLE/item.lua" groups hold 2>&1 |
+    sed -n -e "s/^exec .*STM_CMP_ACTION='\([^']*\)'.*SENDER='\([^']*\)'.*/run \2 \1/p" -e '/^finish/p' -e '/^idle/p' -e '/^lost/p' -e '/^late/p' -e '/^in flight/p')
+  assert_eq "run forced 
+finish 1
+run mouse.clicked toggle
+finish 2
+run mouse.clicked select:work:1
+finish 3
+run forced 
+finish 4
+idle 0
+run routine 
+lost
+run mouse.clicked toggle
+late
+in flight 1" "$hout" "a run whose end never comes stops holding the queue; its late end starts nothing"
+  done_it
 
   it "item.lua: stm_expand goes unsettled, runs the plugin, no form trigger (V61, V70)"
   assert_contains "$out" "add event stm_expand"
@@ -1581,10 +1729,10 @@ add item stm.compact.prev {background={color=2 drawing=true} drawing=false icon=
   it "item.lua page: a click runs the plugin as stm.compact with the action, the mode and the arrow colours (I.pg, V14)"
   units="STM_COMPACT_UNITS='ai:normal:full short icon,clock:pin:full short' NAME='stm.compact'"
   pre="STM_WHITE='0x00000001' STM_GREY='0x00000005' $units"
-  assert_contains "$out" "exec STM_CMP_MODE='page' STM_CMP_ACTION='' $pre SENDER='forced' '/p/plugins/stm/compact.sh'"
-  assert_contains "$out" "exec STM_CMP_MODE='page' STM_CMP_ACTION='' $pre SENDER='display_change' '/p/plugins/stm/compact.sh'"
-  assert_eq "exec STM_CMP_MODE='page' STM_CMP_ACTION='prev' $pre SENDER='mouse.clicked' '/p/plugins/stm/compact.sh'
-exec STM_CMP_MODE='page' STM_CMP_ACTION='next' $pre SENDER='mouse.clicked' '/p/plugins/stm/compact.sh'" \
+  assert_contains "$out" "exec STM_CMP_LOAD=LOAD STM_CMP_MODE='page' STM_CMP_ACTION='' $pre SENDER='forced' '/p/plugins/stm/compact.sh'; echo done"
+  assert_contains "$out" "exec STM_CMP_LOAD=LOAD STM_CMP_MODE='page' STM_CMP_ACTION='' $pre SENDER='display_change' '/p/plugins/stm/compact.sh'; echo done"
+  assert_eq "exec STM_CMP_LOAD=LOAD STM_CMP_MODE='page' STM_CMP_ACTION='prev' $pre SENDER='mouse.clicked' '/p/plugins/stm/compact.sh'; echo done
+exec STM_CMP_LOAD=LOAD STM_CMP_MODE='page' STM_CMP_ACTION='next' $pre SENDER='mouse.clicked' '/p/plugins/stm/compact.sh'; echo done" \
     "$(printf '%s\n' "$out" | grep "SENDER='mouse.clicked'")"
   done_it
 else

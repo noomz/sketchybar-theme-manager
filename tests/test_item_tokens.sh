@@ -458,7 +458,8 @@ set stm.tokens {popup={drawing=false}}
 form full
 set stm.tokens.icon {drawing=true}
 set stm.tokens {background={drawing=true} drawing=true label={drawing=true} width=dynamic}
-form bogus"
+exec NAME='stm.tokens' SENDER='stm_compact'"
+  assert_eq "form bogus" "$(printf '%s\n' "$out" | sed -n '/^form bogus/,$p')" "already full: nothing drawn"
   out=$(PROBE_FORMS=icon PROBE_CLICK=stm.tokens.icon probe split right "" "$(ok 1 0 5 a=5)")
   assert_contains "$out" "click stm.tokens.icon
 set stm.tokens {popup={drawing=toggle}}"

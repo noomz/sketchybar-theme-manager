@@ -39,8 +39,9 @@ assert_eq 'update_freq = 1' "$(manifest_line clock "" update_freq)" "clock refre
 assert_eq 'update_freq = 60' "$(manifest_line date "" update_freq)" "date refresh"
 for b in clock date; do
   assert_eq 'default = "split"' "$(manifest_line "$b" shape default)" "$b shape default"
-  assert_eq 'events = ["system_woke"]' "$(manifest_line "$b" "" events)" "$b events"
 done
+assert_eq "" "$(manifest_line clock "" events)" "clock ticks every second: no events (V108)"
+assert_eq 'events = ["system_woke"]' "$(manifest_line date "" events)" "date events"
 assert_eq 'default = "24"' "$(manifest_line clock hours default)" "hours default"
 assert_eq 'default = "off"' "$(manifest_line clock seconds default)" "seconds default"
 assert_eq 'default = "iso"' "$(manifest_line date format default)" "format default"
