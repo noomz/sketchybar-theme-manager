@@ -1850,6 +1850,35 @@ stm_current_palette_records() {
 STM_ITEM_PENDING_NAME=""
 STM_ITEM_PENDING_RECORDS=""
 
+# stm_ungrouped_items <file> — the items a loader leaves out of every group: one
+# name per line, only in compact's groups mode. Such an item shows in every
+# group, which is right for some and a slip for others, so callers only say it.
+# Counted: items on the right that draw compact forms. One listed part
+# (stm.ai.claude.0) counts as listed.
+stm_ungrouped_items() {
+  awk '
+    /^stm_item\("/ { split($0, q, "\""); cur = q[2]; next }
+    /^  position = "right",$/ { right[cur] = 1; next }
+    /^  compact_units = \{/ {
+      n = split($0, q, "\"")
+      for (i = 2; i <= n; i += 2) { sub(/:.*/, "", q[i]); unit[++nu] = q[i] }
+      next
+    }
+    /^  groups = \{/ {
+      n = split($0, q, "\"")
+      for (i = 2; i <= n; i += 2) { sub(/^[^:]*:/, "", q[i]); listed = listed "," q[i] }
+      next
+    }
+    cur == "compact" && /^    \["mode"\] = "groups",$/ { on = 1 }
+    END {
+      if (!on) exit
+      listed = listed ","
+      for (i = 1; i <= nu; i++)
+        if ((unit[i] in right) && !index(listed, ",stm." unit[i] ",") && !index(listed, ",stm." unit[i] "."))
+          print unit[i]
+    }' "$1"
+}
+
 # stm_items_loader_render <names> <palette-records> — items_generated.lua on
 # stdout for the newline-separated item <names>, in order. Position is the
 # palette [items] slot for stm.<name>, else the manifest default_position.
@@ -1978,7 +2007,11 @@ EOF
 "
   done
   out="${blocks/@STM_COMPACT_UNITS@/${units%,}}"
-  printf '%s' "${out/@STM_COMPACT_GROUPS@/${gstr%,}}"
+  out="${out/@STM_COMPACT_GROUPS@/${gstr%,}}"
+  printf '%s' "$out"
+  for n in $(printf '%s\n' "$out" | stm_ungrouped_items -); do
+    err "warning: [groups] item:$n is in no group, so every group shows it (add it to a group in $RESOLVED_CONFIG, or ignore this if you want it always there)"
+  done
 }
 
 # ---------------------------------------------------------------------------
@@ -6705,6 +6738,11 @@ EOF
   done <<EOF
 $rows
 EOF
+  if [ -f "$RESOLVED_DIR/items_generated.lua" ]; then
+    for x in $(stm_ungrouped_items "$RESOLVED_DIR/items_generated.lua"); do
+      printf '  %-16s item:%s is in no group, so every group shows it\n' note "$x"
+    done
+  fi
   printf '  %-16s %s group(s), %s member(s); one group per display, and the first group in file order for a display with no choice yet\n' shape "$ng" "$nm"
 }
 

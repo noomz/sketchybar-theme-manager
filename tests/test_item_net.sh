@@ -198,7 +198,7 @@ assert_status 0
 assert_files_equal "$PLUGIN" "$D/plugins/stm/net.sh"
 assert_eq "-rwxr-xr-x" "$(stat -f %Sp "$D/plugins/stm/net.sh")" "plugin mode"
 loader=$(cat "$D/items_generated.lua")
-for opt in '["label"] = "ip"' '["shape"] = "split"' 'update_freq = 10,' 'events = { "wifi_change", "system_woke" },'; do
+for opt in '["label"] = "ip"' '["shape"] = "split"' 'update_freq = 10,' 'events = { "wifi_change" },'; do
   assert_contains "$loader" "$opt"
 done
 done_it
@@ -287,7 +287,7 @@ $(main "$pos")" "$(items_of split "$pos")" "split $pos"
   it "item.lua compact forms: icon drops the label (split: the label part), hidden draws nothing, bad | missing = full (I.form)"
   # forms_of <shape> <forms> — what the compact events set.
   forms_of() {
-    PROBE_FORMS="$2" PROBE_KEY=STM_FORM_NET "$LUA_BIN" "$SANDBOX/lua/probe.lua" "$1" right type "$BUNDLE/item.lua" 2>&1 | sed -n '/^form /,$p'
+    PROBE_FORMS="$2" PROBE_KEY=STM_FORM_NET "$LUA_BIN" "$SANDBOX/lua/probe.lua" "$1" right type "$BUNDLE/item.lua" 2>&1 | sed -n -e '/^exec /d' -e '/^form /,$p'
   }
   assert_eq "form icon
 set stm.net {drawing=true label={drawing=false}}

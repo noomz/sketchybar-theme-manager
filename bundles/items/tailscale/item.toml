@@ -2,7 +2,7 @@
 # Installed with `stm install item:tailscale`; options go in stm.config.toml
 # under [item.tailscale], one key per option below.
 name = "tailscale"
-version = "0.3.0"
+version = "0.3.1"
 dialects = ["lua"]
 files = ["item.lua", "plugin.sh"]
 colors = ["green", "yellow", "red", "grey", "popup_bg", "popup_border", "bg1", "black"]

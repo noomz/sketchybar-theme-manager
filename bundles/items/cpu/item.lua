@@ -96,7 +96,6 @@ return function(sbar, opts, colors)
   for _, ev in ipairs(opts.events or {}) do
     events[#events + 1] = ev
   end
-  item:subscribe(events, run)
   -- compact mode (item:compact) sends the `stm_compact` event with
   -- STM_FORM_CPU: full | short (no label: the graph keeps its width) |
   -- hidden. Anything else is full.
@@ -111,6 +110,14 @@ return function(sbar, opts, colors)
     item:set({ drawing = shown, label = { drawing = form == "full" } })
   end
 
+  -- Hidden, the item skips its plugin run: nobody sees the value, and it runs
+  -- as soon as it shows again.
+  item:subscribe(events, function(e)
+    if form ~= "hidden" or (e and e.SENDER) == "forced" then
+      run(e)
+    end
+  end)
+
   sbar.add("event", "stm_compact")
   item:subscribe("stm_compact", function(e)
     local f = e and e[key]
@@ -118,8 +125,12 @@ return function(sbar, opts, colors)
       f = "full"
     end
     if f ~= form then
+      local shows = form == "hidden"
       form = f
       draw_form()
+      if shows then
+        run(e)
+      end
     end
   end)
   run()

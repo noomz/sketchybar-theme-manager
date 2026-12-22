@@ -123,7 +123,7 @@ assert_status 0
 assert_files_equal "$PLUGIN" "$D/plugins/stm/cpu.sh"
 assert_eq "-rwxr-xr-x" "$(stat -f %Sp "$D/plugins/stm/cpu.sh")" "plugin mode"
 loader=$(cat "$D/items_generated.lua")
-for opt in '["shape"] = "split"' 'update_freq = 2,' 'events = { "system_woke" },' 'position = "right"'; do
+for opt in '["shape"] = "split"' 'update_freq = 2,' 'events = { },' 'position = "right"'; do
   assert_contains "$loader" "$opt"
 done
 done_it
@@ -239,7 +239,7 @@ $late STM_CPU_CW='7.93' STM_CPU_PAD='12' NAME='stm.cpu' SENDER='routine' '/p/cpu
   done_it
   it "item.lua compact forms: short drops the label (the graph keeps its width), hidden draws nothing, bad | missing = full (I.form, T63)"
   forms_of() {
-    PROBE_FORMS="$2" PROBE_KEY=STM_FORM_CPU "$LUA_BIN" "$SANDBOX/lua/probe.lua" "$1" right ok "$BUNDLE/item.lua" 2>&1 | sed -n '/^form /,$p'
+    PROBE_FORMS="$2" PROBE_KEY=STM_FORM_CPU "$LUA_BIN" "$SANDBOX/lua/probe.lua" "$1" right ok "$BUNDLE/item.lua" 2>&1 | sed -n -e '/^exec /d' -e '/^form /,$p'
   }
   assert_eq "form short
 set stm.cpu {drawing=true label={drawing=false}}
