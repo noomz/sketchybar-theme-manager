@@ -214,6 +214,24 @@ assert_file_absent "$D/layout.sh"
 assert_file_absent "$D/colors_generated.lua"
 done_it
 
+# --- the generated-shell check -----------------------------------------------
+
+it "generated-shell check: a hit early in a long file is still a hit under pipefail"
+# `cmd | grep -q` stops at the first match; the writer then dies of SIGPIPE
+# and pipefail turns the match into "nothing found".
+fn="$SANDBOX/shell-check.sh"
+{
+  printf 'set -euo pipefail\n'
+  sed -n '/^lint_check_shell_assigns() {$/,/^}$/p' "$STM_BIN"
+  printf 'if lint_check_shell_assigns "$1"; then echo clean; else echo refused; fi\n'
+} >"$fn"
+long="$SANDBOX/long-colors.sh"
+awk 'BEGIN { print "export EVIL=$(id)"; for (i = 0; i < 40000; i++) print "export C" i "=0xff112233" }' >"$long"
+assert_eq refused "$("$STM_BASH" "$fn" "$long" 2>/dev/null)"
+sed 1d "$long" >"$long.ok"
+assert_eq clean "$("$STM_BASH" "$fn" "$long.ok" 2>/dev/null)"
+done_it
+
 # --- apply / preview stay off the lint writer path -------------------------
 
 it "preview does not leave lint temp artifacts in the config dir"

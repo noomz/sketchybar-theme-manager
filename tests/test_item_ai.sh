@@ -687,7 +687,7 @@ done
 done_it
 
 it "icon image: the user's file first, then the app, then the tag; split keeps the band on .icon (V57)"
-rm -f "$CACHE" "$ICONS"/*
+rm -f "$CACHE" "${ICONS:?}"/*
 cp "$SANDBOX/real.png" "$ICONS/claude.png"
 icon_run forced SB_APPS="com.anthropic.claudefordesktop com.openai.codex"
 assert_eq "$(lines drawing=on "background.color=$YELLOW" icon= icon.background.drawing=on \
@@ -706,7 +706,7 @@ assert_eq "$(lines "claude file" "codex app.com.openai.codex" "gemini none" "ant
 done_it
 
 it "icon image: codex falls back to the ChatGPT app, then to the tag (V57)"
-rm -f "$CACHE" "$ICONS"/*
+rm -f "$CACHE" "${ICONS:?}"/*
 icon_run forced SB_APPS="com.openai.chat"
 assert_eq "$(lines icon.background.image=app.com.anthropic.claudefordesktop icon.background.image.scale=0.625 \
   drawing=on "background.color=$YELLOW" icon=CL icon.background.drawing=off)" \
@@ -722,7 +722,7 @@ assert_eq "$(lines "claude none" "codex none" "gemini none" "antigravity none" "
 done_it
 
 it "icon image: antigravity uses the installed app, and a png wins (V57)"
-rm -f "$CACHE" "$ICONS"/*
+rm -f "$CACHE" "${ICONS:?}"/*
 printf '{"asOf":"2026-10-08T05:49:39Z","providers":[{"id":"antigravity","status":"ok","quotaWindows":[{"name":"Gemini Models 7d","utilization":1}]}]}' >"$J"
 icon_run forced SB_APPS="com.google.antigravity" AUB_JSON="$J"
 assert_eq "$(lines icon.background.image=app.com.google.antigravity icon.background.image.scale=0.625 \
@@ -740,7 +740,7 @@ assert_not_contains "$(seg stm.ai.antigravity.icon)" "com.google.antigravity"
 done_it
 
 it "icon image: a symlink, another name or a non-file is never used (V57)"
-rm -f "$CACHE" "$ICONS"/*
+rm -f "$CACHE" "${ICONS:?}"/*
 ln -s "$SANDBOX/real.png" "$ICONS/claude.png"
 for f in codex.PNG codex.png.bak gemini.jpg .grok.png; do
   cp "$SANDBOX/real.png" "$ICONS/$f"
@@ -752,7 +752,7 @@ assert_contains "$(seg stm.ai.claude.icon)" "icon=CL"
 assert_contains "$(seg stm.ai.codex.icon)" "icon=CX"
 assert_contains "$(seg stm.ai.openrouter.icon)" "icon=OR"
 rmdir "$ICONS/openrouter.png"
-rm -f "$CACHE" "$ICONS"/* "$ICONS"/.grok.png
+rm -f "$CACHE" "${ICONS:?}"/* "${ICONS:?}"/.grok.png
 cp "$SANDBOX/real.png" "$ICONS/claude.png"
 for dir in "icfg/icons/ai" "$(printf '%s\nx' "$ICONS")" ""; do
   rm -f "$CACHE"
@@ -763,7 +763,7 @@ done
 done_it
 
 it "icon image: probe only on forced or system_woke or without a valid cache (V57, V25)"
-rm -f "$CACHE" "$ICONS"/*
+rm -f "$CACHE" "${ICONS:?}"/*
 cp "$SANDBOX/real.png" "$ICONS/claude.png"
 icon_run forced SB_APPS="com.openai.chat"
 icon_run routine
@@ -785,7 +785,7 @@ done
 done_it
 
 it "icon image: plain and pill move the band to the label; windows keeps its lines (V57, V25)"
-rm -f "$CACHE" "$ICONS"/*
+rm -f "$CACHE" "${ICONS:?}"/*
 cp "$SANDBOX/real.png" "$ICONS/claude.png"
 for shape in plain pill; do
   rm -f "$CACHE"
