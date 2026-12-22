@@ -46,7 +46,7 @@ it "backups --porcelain is name created scope slug"
 run_stm --dir "$D" backups --porcelain
 assert_status 0
 assert_contains "$STM_OUT" "before-switch"
-printf '%s\n' "$STM_OUT" | grep -q $'before-switch\t' || _note_fail "porcelain should be tab-separated"
+grep -q $'before-switch\t' <<<"$STM_OUT" || _note_fail "porcelain should be tab-separated"
 assert_contains "$STM_OUT" "owned"
 assert_contains "$STM_OUT" "nord"
 done_it
