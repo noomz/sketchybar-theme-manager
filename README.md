@@ -1044,13 +1044,14 @@ media = "spotify, volume"
 
 Names are bar items: an installed stm item by its bare name (`cpu` becomes
 `stm.cpu`), or one of your own by its full name. One group per item — an item
-listed in two groups is refused, because a display cannot choose both. Group
+listed in two groups is refused, because a display cannot choose both. An
+installed item on the right that you list in no group shows with every group;
+`apply`, `install` and `doctor` name it, in case you forgot it. Group
 names are lower-case `[a-z][a-z0-9_-]`, at most 8 groups, at most 16 items
 each. `compact` cannot be a member: it is the selector itself.
 
-Each display gets one pill per group, at the left end of the items on the
-right of its bar, so items added later never land left of them. The active
-group's pill is white with a box; the others are grey without one. A pill click
+Each display gets one pill per group, at the right end of its bar, so the
+pills stay put when you switch groups. The active group's pill is white with a box; the others are grey without one. A pill click
 puts that display on that group: the group's members are put on the display and
 every other member is taken off the bar. An installed stm item goes as a whole,
 with its icon and other parts, and stays hidden through its own updates. One of
@@ -1092,7 +1093,10 @@ display, and turns back on only what the groups had hidden.
 The notch comes from macOS (`NSScreen`, one `osascript` run); widths come from
 `sketchybar --query`. Measured widths are kept in your own temp folder, so the
 first fit after a reload may take a second run. A centred `spotify` is not
-counted until `narrow` moves it to the right. `stm.compact` has a fixed
+counted until `narrow` moves it to the right. While an item is hidden its plugin
+does not run (`ai`, `battery` and `spotify` excepted); it runs as soon as the
+item shows again. The `cpu`, `mem` and `netspeed` graphs therefore skip the time
+they were hidden. `stm.compact` has a fixed
 position: a theme's `[items]` slot for it is an error.
 
 #### Expander (experimental)

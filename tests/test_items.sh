@@ -1217,7 +1217,7 @@ done_it
 it "doctor: lists installed items, loader and wiring; tailscale CLI note (V18, I.ts)"
 assert_contains "$STM_OUT" "Items"
 assert_contains "$STM_OUT" "tailscale"
-assert_contains "$STM_OUT" "0.3.0"
+assert_contains "$STM_OUT" "0.3.1"
 assert_contains "$STM_OUT" "init.lua"
 assert_contains "$STM_OUT" "$SANDBOX/tailscale"
 STM_TAILSCALE="$SANDBOX/no-such-cli" STM_ROOT="$REPO_ROOT" run_stm --dir "$DC" doctor
@@ -1266,6 +1266,44 @@ STM_TAILSCALE="$SANDBOX/tailscale" STM_ROOT="$REPO_ROOT" run_stm --dir "$DC" doc
 assert_status 0
 assert_contains "$STM_OUT" 'Groups (compact mode "groups")'
 assert_not_contains "$STM_OUT" "nothing selects them"
+done_it
+
+it "groups mode: an installed right item in no group is named by apply, install and doctor (V109, B39)"
+UNGROUPED='is in no group, so every group shows it'
+cp "$DC/stm.config.toml" "$SANDBOX/groups.toml"
+STM_ROOT="$REPO_ROOT" run_stm --dir "$DC" --no-reload install item:mem
+assert_status 0
+assert_contains "$STM_ERR" "warning: [groups] item:mem $UNGROUPED"
+STM_ROOT="$REPO_ROOT" run_stm --dir "$DC" --no-reload apply nord
+assert_status 0
+assert_contains "$STM_ERR" "warning: [groups] item:mem $UNGROUPED"
+assert_not_contains "$STM_ERR" "item:cpu $UNGROUPED"
+assert_not_contains "$STM_ERR" "item:compact $UNGROUPED"
+STM_TAILSCALE="$SANDBOX/tailscale" STM_ROOT="$REPO_ROOT" run_stm --dir "$DC" doctor
+assert_status 0
+assert_contains "$STM_OUT" "item:mem $UNGROUPED"
+assert_not_contains "$STM_OUT" "item:cpu $UNGROUPED"
+done_it
+
+it "groups mode: no such warning for a part listed by itself, an item not on the right, or another mode (V109)"
+sed 's/^work = .*/work = "cpu, stm.mem.icon, tailscale"/' "$SANDBOX/groups.toml" >"$DC/stm.config.toml"
+STM_ROOT="$REPO_ROOT" run_stm --dir "$DC" --no-reload apply nord
+assert_status 0
+assert_not_contains "$STM_ERR" "$UNGROUPED"
+cp "$SANDBOX/groups.toml" "$DC/stm.config.toml"
+STM_ROOT="$REPO_ROOT" run_stm --dir "$DC" --no-reload uninstall item:mem
+STM_ROOT="$REPO_ROOT" run_stm --dir "$DC" --no-reload install item:spotify
+sed 's/^work = .*/work = "cpu, tailscale"/' "$SANDBOX/groups.toml" >"$DC/stm.config.toml"
+STM_ROOT="$REPO_ROOT" run_stm --dir "$DC" --no-reload apply nord
+assert_status 0
+assert_not_contains "$STM_ERR" "$UNGROUPED" "spotify is centred"
+STM_ROOT="$REPO_ROOT" run_stm --dir "$DC" --no-reload uninstall item:spotify
+sed -e 's/^work = .*/work = "cpu"/' -e 's/^mode = "groups"/mode = "shrink"/' "$SANDBOX/groups.toml" >"$DC/stm.config.toml"
+STM_ROOT="$REPO_ROOT" run_stm --dir "$DC" --no-reload apply nord
+assert_status 0
+assert_not_contains "$STM_ERR" "$UNGROUPED"
+cp "$SANDBOX/groups.toml" "$DC/stm.config.toml"
+STM_ROOT="$REPO_ROOT" run_stm --dir "$DC" --no-reload apply nord
 done_it
 
 it "doctor: installed item no longer bundled is reported, still OK"

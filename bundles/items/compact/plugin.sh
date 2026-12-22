@@ -12,6 +12,8 @@
 #   STM_WHITE, STM_GREY arrows / inactive pills, 0xAARRGGBB (page, groups)
 #   STM_COMPACT_GROUPS  <group>:<item>,<item>;... (groups mode only)
 #   STM_BG1             the active pill's background, 0xAARRGGBB (groups)
+#   STM_CMP_LOAD        the id of this config load, [0-9a-f-]; anything else is
+#                       none
 #
 # One run: query the bar, its displays and every bar item (one call), read
 # each screen's notch (one osascript), fit the units into the room the
@@ -34,6 +36,13 @@
 # each change is sent once more on the next run, and widths are fitted and
 # cached only when the run before sent nothing.
 #
+# A config load starts every item over (full, on every display), and the state
+# file outlives it. So the state keeps the load it was written for (`load`), and
+# the first run that sees another one is a forced run, whatever its sender: it
+# sends everything. In groups mode a forced run also leaves `heal`, and the next
+# full run sends everything once more, because the bar can lose what it is sent
+# while it is still loading.
+#
 # groups mode (#35) is the selector, and it never sizes anything away: one
 # group per display is shown. A member goes on every display whose group
 # holds it with --set <item> display=<adid>,<adid>, and off the bar when no
@@ -44,9 +53,10 @@
 # one per group per display slot, because a click event carries no display id.
 # One all pill, stm.compact.toggle, ungroups the bar on every display: every
 # member goes on every display, the selections are kept, and a click on it or
-# on any group pill groups the bar again. The pills sit at the left end of the
-# right items: the chain goes after the last bar item that is not compact's own
-# or a popup row (`tail` in the state, for click runs), all pill last.
+# on any group pill groups the bar again. The pills sit at the right end of the
+# bar, so a click never moves them: the chain starts before the first bar item
+# that is not compact's own or a popup row (`head` in the state, for click
+# runs), all pill last.
 # The pass asks the bar which displays exist and which of them the bar is on
 # (its own item's bounding_rects, which SketchyBar lists only for the bar's
 # displays, hidden items too); a display without the bar gets no group and no
@@ -147,6 +157,36 @@ fi
 : >>"$WORK/cache"
 : >>"$WORK/state"
 
+load=""
+case "$STM_CMP_LOAD" in
+  '' | *[!0-9a-f-]*) ;;
+  *) [ "${#STM_CMP_LOAD}" -gt 64 ] || load=$STM_CMP_LOAD ;;
+esac
+newload=""
+heal=""
+if [ -n "$load" ] && ! /usr/bin/grep -qxF "load $load" "$WORK/state"; then
+  newload=1
+  SENDER=forced
+fi
+if [ "$mode" = groups ]; then
+  if [ "$SENDER" = forced ]; then
+    heal=1
+  elif /usr/bin/grep -qx 'heal 1' "$WORK/state"; then
+    # A click asks the bar nothing: it leaves the second send to a full run.
+    if [ -n "$gsel$gtog" ]; then heal=1; else SENDER=forced; fi
+  fi
+fi
+
+# mark_load — the load and heal rows, only beside state rows this run wrote: a
+# run that could not read the bar has not dealt with the load.
+mark_load() {
+  /usr/bin/grep -q '^X ' "$WORK/out" || return 0
+  {
+    [ -z "$load" ] || printf 'X load %s\n' "$load"
+    [ -z "$heal" ] || printf 'X heal 1\n'
+  } >>"$WORK/out"
+}
+
 # groups_rows — the groups, checked again here (the generator checked them
 # first): `<group> <item> <item>...` per line. A bad name drops that member, a
 # bad group drops that group; nothing here aborts a good run. False when no
@@ -196,7 +236,7 @@ fit_groups() {
   # shellcheck disable=SC2016  # awk source
   /usr/bin/awk -v name="$NAME" -v sender="$SENDER" -v work="$WORK" \
     -v gsel="$gsel" -v gslot="$gslot" -v gtog="$gtog" -v white="$STM_WHITE" -v grey="$STM_GREY" \
-    -v bg1="$STM_BG1" '
+    -v bg1="$STM_BG1" -v heal="$heal" '
   function hexok(s) { return s ~ /^0x[0-9a-f]+$/ && length(s) == 10 }
   function pilln(d, g) { return name "." g "." d }
   function okname(s) { return s ~ /^[A-Za-z_][A-Za-z0-9_.-]*$/ && length(s) <= 64 }
@@ -237,7 +277,7 @@ fit_groups() {
     # The anchor: never an item of compact (a --move onto itself breaks the
     # item list of the bar) and never a popup row.
     if (line == name || index(line, name ".") == 1 || line ~ /^stm\..*\.row\./) next
-    tail = line
+    if (head == "") head = line
     next
   }
   kind == "state" {
@@ -254,7 +294,7 @@ fit_groups() {
     else if ($1 == "pill" && NF == 4 && ($4 == "0" || $4 == "1"))
       cpill[$2 SUBSEP $3] = $4
     else if ($1 == "hid" && NF == 2) shid = $2
-    else if ($1 == "tail" && NF == 2 && okname($2) && $2 != name && index($2, name ".") != 1) ctail = $2
+    else if ($1 == "head" && NF == 2 && okname($2) && $2 != name && index($2, name ".") != 1) chead = $2
     else if ($1 == "ungrouped" && NF == 2 && $2 == "1") cung = 1
     else if ($1 == "tog" && NF == 2 && ($2 == "0" || $2 == "1")) ctog = $2
     else if ($1 == "freq" && NF == 2 && ($2 == "2" || $2 == "30")) sfreq = $2
@@ -351,7 +391,7 @@ fit_groups() {
       if (un[i] in newhid) anyhid = 1
       if ((un[i] in newhid) != (un[i] in chid)) formchg = 1
     }
-    if (formchg || (forced && anyhid))
+    if (formchg || forced)
       for (i = 1; i <= nu; i++) {
         key = toupper(un[i]); gsub(/[.-]/, "_", key)
         print "T STM_FORM_" key "=" ((un[i] in newhid) ? "hidden" : "full")
@@ -388,30 +428,32 @@ fit_groups() {
             "background.drawing=" (ung ? "on" : "off"), ung && hexok(bg1) ? "background.color=" bg1 : "")
     }
 
-    # The chevron is shrink mode: leave it. The rate: 2 s while the last bar
-    # item moves (a reload adds items after this one runs), 30 s once it holds.
+    # The chevron is shrink mode: leave it. The rate: 2 s while the second
+    # send of a forced run is owed, else 30 s. A load sets its own rate, so a
+    # forced run always sends it.
     if (shid != "" && shid != "-") setto(name, "drawing=off", "popup.drawing=off")
-    anchor = (tail != "") ? tail : ctail
-    if (tail != "") nf = (tail != ctail) ? 2 : 30
-    else nf = (sfreq != "") ? sfreq : 30
-    if (nf "" != sfreq) setto(name, "update_freq=" nf)
+    nf = heal ? 2 : 30
+    if (forced || nf "" != sfreq) setto(name, "update_freq=" nf)
 
-    # The pill chain runs after the last bar item, so the pills are the left
-    # end of the right items: group order per display, the all pill last.
-    # Sent also when it is in place already: a click on bare bar makes
-    # SketchyBar raise the bar over its own items, and any --move makes it
-    # stack them again. No bar item known yet: after this item.
-    prev = (anchor != "") ? anchor : name
+    # The pill chain starts before the first bar item. Right items are laid
+    # out from the right edge in bar order, so the pills are the right end of
+    # the bar and no group switch moves them: group order per display, the all
+    # pill last. Sent also when it is in place already: a click on bare bar
+    # makes SketchyBar raise the bar over its own items, and any --move makes
+    # it stack them again. No bar item known yet: after this item.
+    anchor = (head != "") ? head : chead
+    prev = name
     for (i = 1; i <= nd; i++) {
       for (j = 1; j <= ng; j++) {
-        mv(pilln(dlive[i], g[j]), "after", prev)
+        if (i == 1 && j == 1 && anchor != "") mv(pilln(dlive[i], g[j]), "before", anchor)
+        else mv(pilln(dlive[i], g[j]), "after", prev)
         prev = pilln(dlive[i], g[j])
       }
     }
     mv(name ".toggle", "after", prev)
 
     print "X freq " nf
-    if (anchor != "") print "X tail " anchor
+    if (anchor != "") print "X head " anchor
     if (ung) print "X ungrouped 1"
     print "X tog " ung
     print "X hid -"
@@ -433,10 +475,15 @@ if [ "$mode" = groups ]; then
   groups_rows || exit 0
   : >"$WORK/bar"
   # A pill click steps off the display rows the last full run wrote; anything
-  # else (a first run, a reload, a display change) asks the bar what it has.
-  if { [ -n "$gsel" ] && [ -n "$gslot" ] &&
-       /usr/bin/grep -q "^disp $gslot\$" "$WORK/state" 2>/dev/null; } ||
-     { [ -n "$gtog" ] && /usr/bin/grep -q "^disp " "$WORK/state" 2>/dev/null; }; then
+  # else (a first run, a reload, a display change) asks the bar what it has. A
+  # click on a pill with no display row is a click on a pill that is gone.
+  known=""
+  if [ -n "$gsel" ] && [ -n "$gslot" ]; then
+    if /usr/bin/grep -q "^disp $gslot\$" "$WORK/state"; then known=1; else gsel=""; gslot=""; fi
+  elif [ -n "$gtog" ] && /usr/bin/grep -q "^disp " "$WORK/state"; then
+    known=1
+  fi
+  if [ -n "$known" ] && [ -z "$newload" ]; then
     : >"$WORK/displays"
     : >"$WORK/self"
   else
@@ -444,10 +491,10 @@ if [ "$mode" = groups ]; then
     [ -s "$WORK/displays" ] || exit 0
     sketchybar --query "$NAME" >"$WORK/self" 2>/dev/null || : >"$WORK/self"
     sketchybar --query bar >"$WORK/bar" 2>/dev/null
-    gsel=""; gslot=""
   fi
   fit_groups
   [ -s "$WORK/out" ] || exit 0
+  mark_load
   save X "$state"
   set --
   while IFS= read -r a; do
@@ -970,7 +1017,7 @@ END {
 }' "$@" >"$WORK/out"
 }
 
-if [ -n "$act" ] && fit 1 "$WORK/units" "$WORK/cache" "$WORK/state"; then
+if [ -n "$act" ] && [ -z "$newload" ] && fit 1 "$WORK/units" "$WORK/cache" "$WORK/state"; then
   :
 else
   measure
@@ -985,6 +1032,7 @@ reset_groups >>"$WORK/out"
 [ -s "$WORK/out" ] || exit 0
 # N: a click with nothing to move; the files stay as they are.
 if ! /usr/bin/grep -q '^N$' "$WORK/out"; then
+  mark_load
   save C "$cache"
   save X "$state"
 fi

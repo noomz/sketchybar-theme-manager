@@ -159,7 +159,7 @@ assert_files_equal "$PLUGIN" "$D/plugins/stm/netspeed.sh"
 assert_eq "-rwxr-xr-x" "$(stat -f %Sp "$D/plugins/stm/netspeed.sh")" "plugin mode"
 loader=$(cat "$D/items_generated.lua")
 for opt in '["shape"] = "pill"' '["view"] = "separate"' 'update_freq = 2,' \
-  'events = { "system_woke", "wifi_change" },' 'position = "right"'; do
+  'events = { "wifi_change" },' 'position = "right"'; do
   assert_contains "$loader" "$opt"
 done
 printf '[item.netspeed]\nshape = "split"\n' >"$D/stm.config.toml"
@@ -295,7 +295,7 @@ graph stm.netspeed.up" "$(names_of pill separate left)" "left"
   done_it
   it "item.lua compact forms: short = graphs alone, hidden draws nothing (pill too), bad | missing = full (I.form, I.ns, T63)"
   forms_of() {
-    PROBE_FORMS="$3" probe "$1" "$2" right | sed -n '/^form /,$p'
+    PROBE_FORMS="$3" probe "$1" "$2" right | sed -n -e '/^exec /d' -e '/^form /,$p'
   }
   assert_eq "form short
 set stm.netspeed {drawing=true}
