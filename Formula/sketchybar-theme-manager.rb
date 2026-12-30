@@ -5,7 +5,7 @@ class SketchybarThemeManager < Formula
   desc "Theme manager for SketchyBar"
   homepage "https://github.com/noomz/sketchybar-theme-manager"
   url "https://github.com/noomz/sketchybar-theme-manager/archive/refs/tags/v0.11.0.tar.gz"
-  sha256 "fe36da72ace869bbdd740c67ae13f903cf43acffa59cfe196b78a28ac2e0022f"
+  sha256 "e65728f4ac4826f3791ba8212c5eb640d1278d4e8bf1da0cde2fb9826d92d045"
   license "MIT"
   head "https://github.com/noomz/sketchybar-theme-manager.git", branch: "main"
 
